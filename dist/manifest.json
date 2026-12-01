@@ -1,8 +1,8 @@
 {
-  "coreVersion": "3.18.4",
+  "coreVersion": "3.19.0",
   "source": {
     "source": "ExtraPotions/exp-core",
-    "sourceVersion": "3.18.4",
+    "sourceVersion": "3.19.0",
     "architecture": "core-native"
   },
   "suiteContract": {
@@ -135,25 +135,25 @@
       "rootId": "exp-ward-root"
     }
   },
-  "bundleSha256": "e0cfd907b34bb9fb70812d78f8fd5d68a232312d112917f144fc80960ba37d80",
+  "bundleSha256": "5163f2e5ad550db315b2b9ab0fb577a5910946d02db5ff7cca0a2220e0b8b7e5",
   "files": {
-    "foundation.js": "ac682f243378392a19f83cc75401b1bcf40b68b55d582685495293d7697a86c8",
-    "diagnostic-report.js": "1d97477991bc3e5cda6484d092568096e12c0a71a92a1743de0f7b392e6f5836",
-    "lifecycle.js": "6347b48d7736e08afae2c22638d61175f2fcaa5230ab45c6849ccfe390672037",
+    "foundation.js": "52709137dd36b6629dc0259bf1da7708335c14f8cddfea5956b24a84a05599a6",
+    "diagnostic-report.js": "8285238e33cb8a66f4798b279a8af08b247206645828ff36cf7604a400ee69cc",
+    "lifecycle.js": "4a76781cdce5e11bb10c4bad4e0233542684698812aeeff1dcabf69f1fd37e9f",
     "product-tools.js": "ddaeb19b04b251b156e104357b053be94baf26d0c0efe410417c4c46f31f24cb",
     "menu-tabs.js": "05d070afc8e5dd8bbcdae65fd80a1b77658771ec02bab4c855f3c65ef191ba31",
     "menu-arrangement.js": "7aeb2fb1c4bf480f63f8cc4f02fa63cf26253806cea765b6ccd38454087cc3dd",
     "health-summary.js": "0739496e785ed7047f73a37bfaf05798964f5d8ea8ffef9756a0f34462adb61d",
     "recovery-control.js": "c9f1b6383ffda72235ca59bca1a1308bfad5b3fb6552f7ba4305795bfcbdf2af",
-    "menu-layout.js": "7762b5373a1f6f74d7a76d301c2a538a1bc69d182ed3c714fa2aa98c431963ee",
+    "menu-layout.js": "ebd3cd40976c89559f09a9e1981f3397a0fb9c75108f4cc35d402609a598322b",
     "lean-menu.js": "3737494276815002be786745842d48c5af2a103e6ea0c923974d561bb2d4489b",
     "menu-help.js": "bbd9ba422ee11f5d854261d7e2d7d75a24972f91d58aafdb60a45ad659ad5f8e",
-    "menu-typography.js": "6995f62198cd48fbf50d7951cad0a5f8c9f96d6d5d773b8edca4a06dc7400ef8",
-    "menu-preferences.js": "15c0110c64eee2515ace7f54ed5e4c265418a9eb3aeffc022aecf80bf12106ff",
+    "menu-typography.js": "f5b49d41125a72906e1dfddadc931de6ff2e2512802486e295849b949acdf83e",
+    "menu-preferences.js": "b3626eb34fe432619c3637be460569dd5fb4038510b09b0fc296f7a9b70b2531",
     "site-colors.js": "75fa7c2aa5ce5f849ca7179b1955495c49bdb5c71a3d917b90f711fd26ab78db",
     "launcher-flyout.js": "76ac0908259a69cd0c797a6634dc45e230408e7eb65c74e39c889d8c47f1d717",
-    "runtime.js": "d569c714b3add6935255b96482f23f3b3bd2d3b0c69980b4d1edd459339ffae9",
-    "runtime-menus.js": "1ffb63e693846a8f444e8f98525c70f0606c920f63db05c88a89d6c7fa4c58b4",
+    "runtime.js": "b4fc6ff4fc3325bae15e9c388dc8697ff291a548f51d5022124771bf0062c939",
+    "runtime-menus.js": "3286c4de0d36b8003e614d5aac82759ef868da3f1bab1f815e8fa26f601c60ba",
     "suite-contract.json": "99d654e31fb534d593c472f0bb9da4f359d9fcacfb5ff37b467b0015af9a15f8"
   }
 }

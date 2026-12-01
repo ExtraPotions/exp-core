@@ -10,7 +10,7 @@ The launcher uses Twitch’s and Kick’s top bars where available. Elsewhere, R
 
 ## Menu size and navigation
 
-Choose Standard, Compact or Mini in **Look → Menu Size**. Product sections are drawers: one opens at a time, the menu reopens on the last one used, and groups inside a drawer also open one at a time. Header buttons open the changelog, donations and Close. Support and Reset stay inside **System**.
+Choose Standard, Compact or Mini in **Look → Menu Size**. Drag the open menu's left edge to set your own width; double-click the edge, or choose a Menu Size, to go back. Product sections are drawers: one opens at a time, the menu reopens on the last one used, and groups inside a drawer also open one at a time. Header buttons open the changelog, donations and Close. Support and Reset stay inside **System**.
 
 ## Status, help and recovery
 

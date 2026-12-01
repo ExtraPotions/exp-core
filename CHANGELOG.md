@@ -1,3 +1,10 @@
+## 3.19.0 — 2026-12-01
+
+- Drag an open menu's left edge to set its width; double-click the edge, or choose a Menu Size, to go back.
+- On touch screens, switches are larger and text fields no longer make iPad zoom in.
+- Update cards stay open while you point at or tab into them, keep clear of the iPad home bar, and drop the small heading above the title.
+- Pressed buttons share the on-switch highlight, and error reports leave out quoted text, page paths and long numbers.
+
 ## 3.18.4 — 2026-11-30
 
 - Licensed under the MIT License.
