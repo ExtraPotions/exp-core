@@ -569,13 +569,16 @@ const ExtraPotionsDiagnostics = (() => {
   const entries = [], hooks = [], registrations = new Map();
   const startedAt = new Date().toISOString();
   let omitted = 0, recording = false, active = true;
-  const redact = value => String(value)
+  // Cut before matching: a page can log any amount of text, and every pattern below runs on it.
+  const redact = value => String(value).slice(0, 4000)
     .replace(/https?:\/\/[^\s"<>]+/gi, '[url]')
-    .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, '[email]')
+    .replace(/[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){0,8}\.[a-z]{2,24}/gi, '[email]')
     .replace(/\b(Bearer|OAuth)\s+\S+/gi, '$1 [redacted]')
     .replace(/\b(token|password|secret|authorization|cookie)\s*[:=]\s*[^\s,;]+/gi, '$1=[redacted]')
     .replace(/\b\d{3}-\d{7}-\d{7}\b/g, '[order-id]')
     .replace(/\b[A-Za-z0-9_-]{40,}\b/g, '[opaque-id]')
+    // Twitch's sign-in token (30 lowercase letters and digits) and 32-digit hex device IDs.
+    .replace(/\b(?:[a-z0-9]{30}|[a-f0-9]{32})\b/g, '[opaque-id]')
     .slice(0, 2000);
   // Error messages quote the selectors, JSON and paths they failed on. For messages only (not every report string,
   // and not stacks below their first line): quoted text goes unless it is one identifier such as a property name,
@@ -2608,7 +2611,7 @@ const ExpLauncherFlyout = (() => {
 // exp-core owns shared UI, launcher, diagnostics, update, and coordination behavior.
 const ExtraPotionsCore = (() => {
   'use strict';
-  const version = '3.19.0';
+  const version = '3.19.1';
   const sourceVersion = version; // Backward-compatible alias for Core's own foundation version.
   const SUPPORT_URL = 'https://ko-fi.com/expdare';
   const protocol = 'exp-core-coordination-v1';

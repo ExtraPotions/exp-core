@@ -1,3 +1,8 @@
+## 3.19.1 — 2026-12-01
+
+- Error reports leave out sign-in tokens and device IDs.
+- Diagnostics stay quick when a page logs very long messages.
+
 ## 3.19.0 — 2026-12-01
 
 - Drag an open menu's left edge to set its width; double-click the edge, or choose a Menu Size, to go back.
