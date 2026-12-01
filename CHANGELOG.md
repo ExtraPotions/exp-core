@@ -1,3 +1,7 @@
+## 3.18.4 — 2026-11-30
+
+- Licensed under the MIT License.
+
 ## 3.18.3 — 2026-11-25
 
 - Site themes use the menus' charcoal with each product's colour instead of Slate Blue.
