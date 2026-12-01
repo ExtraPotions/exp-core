@@ -1,8 +1,8 @@
 {
-  "coreVersion": "3.19.0",
+  "coreVersion": "3.19.1",
   "source": {
     "source": "ExtraPotions/exp-core",
-    "sourceVersion": "3.19.0",
+    "sourceVersion": "3.19.1",
     "architecture": "core-native"
   },
   "suiteContract": {
@@ -135,10 +135,10 @@
       "rootId": "exp-ward-root"
     }
   },
-  "bundleSha256": "5163f2e5ad550db315b2b9ab0fb577a5910946d02db5ff7cca0a2220e0b8b7e5",
+  "bundleSha256": "1607f52dca329e44e0e6a4f88aa66cdf8fcd106056296a3175a7f4ee2169018b",
   "files": {
     "foundation.js": "52709137dd36b6629dc0259bf1da7708335c14f8cddfea5956b24a84a05599a6",
-    "diagnostic-report.js": "8285238e33cb8a66f4798b279a8af08b247206645828ff36cf7604a400ee69cc",
+    "diagnostic-report.js": "0d4891e32b63b841a3af970d59598dcfc1539323fcc95402e9e2cc3d24530682",
     "lifecycle.js": "4a76781cdce5e11bb10c4bad4e0233542684698812aeeff1dcabf69f1fd37e9f",
     "product-tools.js": "ddaeb19b04b251b156e104357b053be94baf26d0c0efe410417c4c46f31f24cb",
     "menu-tabs.js": "05d070afc8e5dd8bbcdae65fd80a1b77658771ec02bab4c855f3c65ef191ba31",
