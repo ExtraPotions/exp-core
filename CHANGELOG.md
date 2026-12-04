@@ -1,3 +1,7 @@
+## 3.19.2 — 2026-12-03
+
+- Diagnostics readability scans parse colours and layered backdrops without creating per-node canvases or walking product menus.
+
 ## 3.19.1 — 2026-12-01
 
 - Error reports leave out sign-in tokens and device IDs.

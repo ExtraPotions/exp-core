@@ -730,14 +730,65 @@ const ExtraPotionsDiagnostics = (() => {
   // Diagnostics: the hardest-to-read text on screen and what covers the page, so a washed-out site can be
   // diagnosed from a copied report. Records colors and element names only, never page text.
   function readabilityScan({limit=25,budget=6000}={}){
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const context=canvas.getContext('2d',{willReadFrequently:true});
-    const rgba=color=>{context.clearRect(0,0,1,1);context.fillStyle='#000';context.fillStyle=color;context.fillRect(0,0,1,1);return [...context.getImageData(0,0,1,1).data].map(n=>n/255);};
+    const RGB_RE=/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/;
+    const colorCache=new Map();
+    let context=null;
+    const rgba=color=>{
+      const key=String(color||'');
+      const cached=colorCache.get(key);
+      if(cached)return cached;
+      const m=RGB_RE.exec(key);
+      let out;
+      if(m){
+        out=[Number(m[1])/255,Number(m[2])/255,Number(m[3])/255,m[4]===undefined?1:Math.max(0,Math.min(1,Number(m[4])))];
+      }else{
+        if(!context){const canvas=document.createElement('canvas');canvas.width=canvas.height=1;context=canvas.getContext('2d',{willReadFrequently:true});}
+        context.clearRect(0,0,1,1);context.fillStyle='#000';context.fillStyle=key;context.fillRect(0,0,1,1);
+        out=[...context.getImageData(0,0,1,1).data].map(n=>n/255);
+      }
+      colorCache.set(key,out);
+      return out;
+    };
     const channel=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,luminance=c=>.2126*channel(c[0])+.7152*channel(c[1])+.0722*channel(c[2]);
     const up=node=>node.parentElement||node.getRootNode?.().host||null;
     const css=color=>'rgb('+color.slice(0,3).map(v=>Math.round(v*255)).join(', ')+')';
     const name=node=>({tag:node.tagName.toLowerCase(),id:node.id?String(node.id).slice(0,40):'',cls:String(node.className?.baseVal??node.className??'').slice(0,80),host:node.getRootNode?.().host?.tagName.toLowerCase()||''});
-    const backdrop=node=>{const layers=[];for(let n=node;n;n=up(n)){const c=rgba(getComputedStyle(n).backgroundColor);if(c[3]>0)layers.push(c);if(c[3]>=.99)break;}return layers.reduceRight((base,c)=>base.map((v,i)=>c[i]*c[3]+v*(1-c[3])),[1,1,1]);};
-    const nodes=[];const walk=root=>{for(const node of root.querySelectorAll('*')){if(nodes.length>=budget)return;if(node.closest('[data-exp-owned="1"]')||node.id?.startsWith('exp-'))continue;nodes.push(node);if(node.shadowRoot)walk(node.shadowRoot);}};
+    const WHITE=[1,1,1],styleCache=new WeakMap(),backdropCache=new WeakMap();
+    const styleOf=node=>{let s=styleCache.get(node);if(!s){s=getComputedStyle(node);styleCache.set(node,s);}return s;};
+    const backdrop=node=>{
+      const trail=[];
+      let base=WHITE,n=node;
+      while(n){
+        if(backdropCache.has(n)){base=backdropCache.get(n);break;}
+        const c=rgba(styleOf(n).backgroundColor);
+        trail.push([n,c]);
+        if(c[3]>=.99)break;
+        n=up(n);
+      }
+      for(let i=trail.length-1;i>=0;i--){
+        const [el,c]=trail[i];
+        if(c[3]>0)base=[c[0]*c[3]+base[0]*(1-c[3]),c[1]*c[3]+base[1]*(1-c[3]),c[2]*c[3]+base[2]*(1-c[3])];
+        backdropCache.set(el,base);
+      }
+      return base;
+    };
+    const isOwned=node=>node.dataset?.expOwned==='1';
+    const nodes=[];
+    const walk=root=>{
+      const stack=[],initial=root.children||[];
+      for(let i=initial.length-1;i>=0;i--)stack.push(initial[i]);
+      while(stack.length&&nodes.length<budget){
+        const node=stack.pop();
+        if(isOwned(node))continue;
+        nodes.push(node);
+        const kids=node.children||[];
+        for(let i=kids.length-1;i>=0;i--)stack.push(kids[i]);
+        if(node.shadowRoot){
+          const shadowKids=node.shadowRoot.children||[];
+          for(let i=shadowKids.length-1;i>=0;i--)stack.push(shadowKids[i]);
+        }
+      }
+    };
     walk(document);
     const rows=[];
     for(const node of nodes){
@@ -745,13 +796,13 @@ const ExtraPotionsDiagnostics = (() => {
       if(!text)continue;
       const box=node.getBoundingClientRect();
       if(!box.width||!box.height||box.bottom<0||box.top>innerHeight*2)continue;
-      const style=getComputedStyle(node),fg=rgba(style.color),bg=backdrop(node),mixed=fg.slice(0,3).map((v,i)=>v*fg[3]+bg[i]*(1-fg[3]));
+      const style=styleOf(node),fg=rgba(style.color),bg=backdrop(node),mixed=fg.slice(0,3).map((v,i)=>v*fg[3]+bg[i]*(1-fg[3]));
       const a=luminance(mixed),b=luminance(bg);
       rows.push({ratio:Math.round((Math.max(a,b)+.05)/(Math.min(a,b)+.05)*100)/100,...name(node),textLength:text,color:style.color,background:css(bg),opacity:style.opacity,
         ...(style.filter!=='none'?{filter:style.filter}:{})});
     }
     rows.sort((x,y)=>x.ratio-y.ratio);
-    const layer=node=>{const style=getComputedStyle(node);return {...name(node),background:style.backgroundColor,opacity:style.opacity,position:style.position,...(style.filter!=='none'?{filter:style.filter}:{}),...(style.backdropFilter&&style.backdropFilter!=='none'?{backdropFilter:style.backdropFilter}:{}),...(style.mixBlendMode!=='normal'?{blend:style.mixBlendMode}:{})};};
+    const layer=node=>{const style=styleOf(node);return {...name(node),background:style.backgroundColor,opacity:style.opacity,position:style.position,...(style.filter!=='none'?{filter:style.filter}:{}),...(style.backdropFilter&&style.backdropFilter!=='none'?{backdropFilter:style.backdropFilter}:{}),...(style.mixBlendMode!=='normal'?{blend:style.mixBlendMode}:{})};};
     const points=[[.5,.4],[.1,.4],[.5,.85]].map(([x,y])=>{
       const px=Math.round(innerWidth*x),py=Math.round(innerHeight*y);
       const stack=document.elementsFromPoint(px,py).filter(node=>!node.closest('[data-exp-owned="1"]')).slice(0,6).map(layer);
@@ -763,13 +814,13 @@ const ExtraPotionsDiagnostics = (() => {
     const overlays=[];
     for(const node of nodes){
       if(overlays.length>=8)break;
-      const style=getComputedStyle(node);if(style.position!=='fixed'&&style.position!=='absolute'&&style.position!=='sticky')continue;
+      const style=styleOf(node);if(style.position!=='fixed'&&style.position!=='absolute'&&style.position!=='sticky')continue;
       const box=node.getBoundingClientRect(),area=Math.max(0,Math.min(box.right,innerWidth)-Math.max(box.left,0))*Math.max(0,Math.min(box.bottom,innerHeight)-Math.max(box.top,0));
       if(area<innerWidth*innerHeight*.5)continue;
       const painted=rgba(style.backgroundColor)[3]>0||style.filter!=='none'||(style.backdropFilter&&style.backdropFilter!=='none')||style.mixBlendMode!=='normal';
       if(painted)overlays.push({...layer(node),coverage:Math.round(area/(innerWidth*innerHeight)*100)/100,pointerEvents:style.pointerEvents,zIndex:style.zIndex});
     }
-    return {scanned:nodes.length,truncated:nodes.length>=budget,viewport:{width:innerWidth,height:innerHeight},colorScheme:getComputedStyle(document.documentElement).colorScheme,worst:rows.slice(0,limit),overlays,points};
+    return {scanned:nodes.length,truncated:nodes.length>=budget,viewport:{width:innerWidth,height:innerHeight},colorScheme:styleOf(document.documentElement).colorScheme,worst:rows.slice(0,limit),overlays,points};
   }
   function createReport(product, details = {}, core = {}) {
     const { host, shadow: suppliedShadow, ...rest } = details;
@@ -2611,7 +2662,7 @@ const ExpLauncherFlyout = (() => {
 // exp-core owns shared UI, launcher, diagnostics, update, and coordination behavior.
 const ExtraPotionsCore = (() => {
   'use strict';
-  const version = '3.19.1';
+  const version = '3.19.2';
   const sourceVersion = version; // Backward-compatible alias for Core's own foundation version.
   const SUPPORT_URL = 'https://ko-fi.com/expdare';
   const protocol = 'exp-core-coordination-v1';
