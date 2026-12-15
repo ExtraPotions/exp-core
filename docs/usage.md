@@ -15,5 +15,3 @@ Choose Standard, Compact or Mini in **Look → Menu Size**. Drag the open menu's
 ## Status, help and recovery
 
 **System** shows Working, Waiting, Paused or Needs Attention and offers a recovery action when available. Use Show or Copy beside Diagnostics for troubleshooting, Report a Problem for support, and Reset All Settings only when you want to clear the product’s settings.
-
-SHIFT and PRISMA are retired; no other product requires them.
