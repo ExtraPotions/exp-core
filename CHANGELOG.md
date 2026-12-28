@@ -1,3 +1,8 @@
+## 3.19.3 — 2026-12-28
+
+- Shopify Store drawers show the shopping bag icon, like the other stores, instead of a gear.
+- A new icon: a crimson cauldron.
+
 ## 3.19.2 — 2026-12-03
 
 - Diagnostics readability scans parse colours and layered backdrops without creating per-node canvases or walking product menus.
