@@ -1,8 +1,8 @@
 {
-  "coreVersion": "3.19.3",
+  "coreVersion": "3.19.4",
   "source": {
     "source": "ExtraPotions/exp-core",
-    "sourceVersion": "3.19.3",
+    "sourceVersion": "3.19.4",
     "architecture": "core-native"
   },
   "suiteContract": {
@@ -135,12 +135,12 @@
       "rootId": "exp-ward-root"
     }
   },
-  "bundleSha256": "d53408e52b8476bb54b2e80ed5744de654deeee61ea364314901024c1f3b66af",
+  "bundleSha256": "abfae4121a7617a10cdfd683ff4581506b76066f54913b1e41699fbb0a945780",
   "files": {
     "foundation.js": "52709137dd36b6629dc0259bf1da7708335c14f8cddfea5956b24a84a05599a6",
-    "diagnostic-report.js": "964cc6c1115fcedb5c07396f7543d0b87f0a94a2ffb29a67336512c4bf3f959a",
-    "lifecycle.js": "4a76781cdce5e11bb10c4bad4e0233542684698812aeeff1dcabf69f1fd37e9f",
-    "product-tools.js": "ddaeb19b04b251b156e104357b053be94baf26d0c0efe410417c4c46f31f24cb",
+    "diagnostic-report.js": "962b33ab734b1453200fb7cad1a4015cd79bda887e5158a96e027aa14b22f05a",
+    "lifecycle.js": "70e3e8150e7c7359c6acaacc55eafd3f6e4e81de7615773cd6921373164b7438",
+    "product-tools.js": "2cf0fb40a7887fa8c4ded138130704ed22502b25e11eb6a780f87b4127f596d0",
     "menu-tabs.js": "05d070afc8e5dd8bbcdae65fd80a1b77658771ec02bab4c855f3c65ef191ba31",
     "menu-arrangement.js": "7aeb2fb1c4bf480f63f8cc4f02fa63cf26253806cea765b6ccd38454087cc3dd",
     "health-summary.js": "0739496e785ed7047f73a37bfaf05798964f5d8ea8ffef9756a0f34462adb61d",
@@ -153,7 +153,7 @@
     "site-colors.js": "75fa7c2aa5ce5f849ca7179b1955495c49bdb5c71a3d917b90f711fd26ab78db",
     "launcher-flyout.js": "76ac0908259a69cd0c797a6634dc45e230408e7eb65c74e39c889d8c47f1d717",
     "runtime.js": "b4fc6ff4fc3325bae15e9c388dc8697ff291a548f51d5022124771bf0062c939",
-    "runtime-menus.js": "3286c4de0d36b8003e614d5aac82759ef868da3f1bab1f815e8fa26f601c60ba",
+    "runtime-menus.js": "b2017e50ef0e00e2ec94ff299afa6715a2d6a723da645052614f77784f3013b5",
     "suite-contract.json": "99d654e31fb534d593c472f0bb9da4f359d9fcacfb5ff37b467b0015af9a15f8"
   }
 }

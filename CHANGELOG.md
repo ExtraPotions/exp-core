@@ -1,3 +1,9 @@
+## 3.19.4 — 2026-12-30
+
+- Report a Problem tells GitHub only the product and its version. A short report goes to your clipboard, for you to read and paste.
+- The update check is anonymous: your GitHub cookies stay out of it.
+- Reports take page paths and more kinds of sign-in data out of messages, and Reset All Settings says so when your userscript manager kept something.
+
 ## 3.19.3 — 2026-12-28
 
 - Shopify Store drawers show the shopping bag icon, like the other stores, instead of a gear.
