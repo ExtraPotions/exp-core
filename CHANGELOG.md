@@ -1,3 +1,10 @@
+## 5.0.0 — 2026-12-30
+
+- One menu for every product, in the metal of its own icon. It unfolds from a card, a line or a tab, and messages are part of it.
+- Sync, off by default: a product keeps its records the same on several devices through a small service you run yourself. The service and how to set it up are in `sync/`.
+- What a product remembers about its menu is in the script manager instead of every site's own storage.
+- The shared code is a third of its former size.
+
 ## 3.19.4 — 2026-12-30
 
 - Report a Problem tells GitHub only the product and its version. A short report goes to your clipboard, for you to read and paste.

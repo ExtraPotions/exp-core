@@ -1,573 +1,829 @@
+// exp-core 5.0.0: what Dropper, WARD and Thread share, as it stands in each of them.
+// MIT License
+//
 // Copyright (c) 2026 expDARE
-// MIT License. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
-// associated documentation files (the "Software"), to deal in the Software without restriction, including without
-// limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
-// Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-// The above copyright notice and this permission notice shall be included in all copies or substantial portions of
-// the Software.
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
-// THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-// TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-// Native exp-core foundation. Shared UI primitives are owned and maintained here.
-// The one "chosen" look: an on switch and a pressed button share this fill and border.
-const expChosenStyle = ({ panel = 'var(--theme-panel)', line = 'var(--theme-line)', accent = 'var(--theme-accent)' } = {}) => Object.freeze({
-  fill: `color-mix(in srgb,${panel} 72%,${accent} 28%)`,
-  border: `color-mix(in srgb,${line} 52%,${accent} 48%)`,
-});
-const CoreFoundation = (() => {
-const THEME_MODES = Object.freeze(['light', 'dark', 'system']);
-const normalizeThemeMode = value => THEME_MODES.includes(value) ? value : 'system';
-const systemThemeMode = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-// Menus and site recolouring share charcoal neutrals with each product's own colour.
-const CHARCOAL = Object.freeze({
-  light: Object.freeze({bg:'#dcdad7',panel:'#ebe9e6',raised:'#d2cfcb',inset:'#d8d5d1',line:'#86807a',text:'#1c1a19',muted:'#57524d',onAccent:'#ffffff'}),
-  dark: Object.freeze({bg:'#141416',panel:'#1d1d20',raised:'#29292d',inset:'#0f0f11',line:'#6c6c74',text:'#ececee',muted:'#a8a8ae',onAccent:'#141416'}),
-});
-// Each product's badge colour, tuned to 4.5:1 on the panel in that mode.
-const PRODUCT_ACCENTS = Object.freeze({
-  dropper: Object.freeze({light:'#862ff1',dark:'#a869f5'}),
-  ward: Object.freeze({light:'#0d7246',dark:'#1fbf7a'}),
-  thread: Object.freeze({light:'#bd3300',dark:'#ff4500'}),
-});
-// Site recolouring puts the colour on the page and raised surfaces too, so it is shaded to 4.5:1 on bg, panel and raised.
-const SITE_ACCENTS = Object.freeze({
-  dropper: Object.freeze({light:'#7529d2',dark:'#ae74f6'}),
-  ward: Object.freeze({light:'#0c653e',dark:'#1fbf7a'}),
-  thread: Object.freeze({light:'#a62d00',dark:'#ff5414'}),
-});
-// Without a product (Core's own surfaces) the accent is the neutral text colour.
-function productPalette(product, mode, site = false) {
-  const accent = (site ? SITE_ACCENTS : PRODUCT_ACCENTS)[product]?.[mode] || CHARCOAL[mode].text;
-  return {...CHARCOAL[mode],accent,accent2:accent,link:accent,focus:accent};
-}
-function resolveTheme(value, product = '', {site = false} = {}) {
-  const id=normalizeThemeMode(value),mode=id==='system'?systemThemeMode():id,p=productPalette(product,mode,site);
-  return {...p,id,mode,name:id[0].toUpperCase()+id.slice(1),swatch:p.accent,canvas:p.bg,surface:p.panel,primary:p.accent,companion:p.accent,counterpoint:p.accent,interactive:p.accent,skin:p.accent,skinVertical:p.accent,skinMode:'flat'};
-}
-const UI_THEMES = Object.freeze(THEME_MODES.map(id=>Object.freeze(resolveTheme(id))));
-const SHARED_UI_THEMES = UI_THEMES;
 
-// A support control carries these styles into native and custom Shadow DOM shells.
-function supportControlCss() {
-    return `
-      .support-wrap { position:static; }
-      .support-button {
-        width:30px; height:30px; min-width:30px; padding:0;
-        border:1px solid var(--theme-line); border-radius:8px; background:var(--theme-panel); color:var(--theme-muted);
-        cursor:pointer;
-      }
-      .support-button { box-sizing:border-box; display:grid; place-items:center; }
-      .support-button svg { width:15px; height:15px; fill:currentColor; }
-      .support-button:hover,
-      .support-button:focus-visible {
-        border-color:var(--theme-accent); color:var(--theme-accent2); background:var(--theme-raised); outline:none;
-      }
-      .support-popover {
-        position:absolute; z-index:14; top:35px; right:0;
-        width:min(190px,100%); max-width:100%;
-        box-sizing:border-box; padding:8px 9px;
-        border:1px solid color-mix(in srgb,var(--theme-accent) 46%,var(--theme-line));
-        border-radius:9px; background:var(--theme-panel); color:var(--theme-text);
-        box-shadow:0 10px 28px #0009;
-      }
-      .support-popover[hidden] { display:none; }
-      .support-popover strong { display:block; margin-bottom:3px; font-size:var(--exp-font-size-small,11px); }
-      .support-popover span { display:block; color:var(--theme-muted); font-size:var(--exp-font-size-small,11px); line-height:1.35; }
-      .support-popover a {
-        display:flex; align-items:center; justify-content:center; min-height:26px; margin-top:7px; padding:0 9px;
-        border:1px solid color-mix(in srgb,var(--theme-accent) 58%,var(--theme-line));
-        border-radius:7px; background:color-mix(in srgb,var(--theme-panel) 76%,var(--theme-accent) 24%);
-        color:var(--theme-text); text-decoration:none; font-size:var(--exp-font-size-small,11px); font-weight:800;
-      }
-      .support-popover a:hover,
-      .support-popover a:focus-visible {
-        border-color:var(--theme-accent2); outline:none;
-        background:color-mix(in srgb,var(--theme-panel) 66%,var(--theme-accent) 34%);
-      }
-    `;
-}
+/* What a product keeps. Everything is in the script manager: all tabs share it, and no site can read it there.
 
-function css() {
-    return `
-      :host { all: initial; --exp-font-size-small:11px; --exp-font-size-body:13px; }
-      * { box-sizing: border-box; }
-      small { font-size:var(--exp-font-size-small,11px); }
-      .exp-core-theme {
-        position: fixed; right: 12px; z-index: 2147483600;
-        display: flex; flex-direction: column-reverse; align-items: flex-end;
-        width: max-content; max-width: calc(100vw - 24px); gap: 8px;
-        --exp-ui-opacity:1; --exp-menu-width:260px;
-        font: 13px/1.42 ui-sans-serif, system-ui, "Segoe UI", sans-serif; color: var(--theme-text);
-      }
-      .exp-core-theme.open-up { flex-direction: column; }
-      [data-exp-part="dock"],
-      .update-notice {
-        opacity:var(--exp-ui-opacity,1);
-        transition:opacity .15s ease;
-      }
-      .exp-core-theme [data-exp-part="dock"],
-      .exp-core-theme > .update-notice[data-placement="menu"] {
-        width:min(var(--exp-menu-width,260px), calc(100vw - 24px));
-      }
-
-      .progress-age { color:#a7a7b0; }
-      .progress-age.warn { color:#f59e0b; }
-      .progress-age.bad { color:#ef4444; font-weight:800; }
-      /* 3.2.0 progress panel */
-      .exp-core-theme{pointer-events:none!important}
-      .exp-core-theme :is([data-exp-part="dock"],.update-notice,[data-exp-part="launcher"]){pointer-events:auto!important}
-      .exp-core-theme .badge-row{position:fixed!important;min-height:112px!important;height:auto!important;justify-content:flex-end!important;align-items:center!important;pointer-events:none!important}
-
-      .badge-row {display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;width:100%!important;min-height:112px!important;height:auto!important;position:relative!important}
-
-      [data-exp-part="launcher"] {
-        position:relative; width:48px; min-width:48px; height:48px; min-height:48px; align-self:flex-end; padding:0; margin:0;
-        display:grid; place-items:center; border:1px solid color-mix(in srgb,var(--theme-accent) 30%,transparent); border-radius:10px;
-        background:var(--theme-panel,#18181b); box-shadow:0 6px 22px #0006; cursor:grab; touch-action:none; user-select:none;
-        transition:.14s border-color,.14s box-shadow,.14s background,.14s transform;
-      }
-      .action-separator{grid-column:1/-1;width:100%;border:0;border-top:1px solid var(--theme-line,#34343b);margin:8px 0 0}
-      .stream-subsection-label{grid-column:1/-1;min-width:0;margin:1px 0 2px;color:var(--theme-accent2);font-size:var(--exp-font-size-small,11px);font-weight:900;line-height:1.2;letter-spacing:.08em;text-transform:uppercase}
-      .stream-subsection-label.with-divider{margin-top:7px;padding-top:8px;border-top:1px solid var(--theme-line,#34343b)}
-      .queue-switches{display:grid;grid-template-columns:minmax(58px,.7fr) minmax(0,1.3fr);column-gap:10px;row-gap:0;min-width:0;margin:6px 0;padding:2px 0;border:0;align-items:stretch}
-      .queue-switches-label{grid-column:1;grid-row:1/span 3;display:flex;align-items:center;min-width:0;font-size:var(--exp-font-size-body,13px);font-weight:700;line-height:1.2;color:var(--theme-text,#efeff1)}
-      .queue-switches>.fl-switch{grid-column:2;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:10px;min-width:0;padding:5px 0!important;text-align:left!important}
-      .queue-switches>.fl-switch>span:first-child{display:block;flex:1 1 auto;width:auto!important;min-width:0!important;min-height:0!important;white-space:normal!important;word-break:normal!important;overflow-wrap:normal!important;line-height:1.25;text-align:left}
-      .queue-switches>.fl-switch>.toggleSwitch{flex:0 0 34px;margin-left:auto}
-      .appearance-separator{grid-column:1/-1;width:100%;border:0;border-top:1px solid var(--theme-line,#34343b);margin:3px 0 1px}
-
-      [data-exp-part="launcher"]:hover {
-        border-color:color-mix(in srgb,var(--theme-accent) 58%,transparent);
-        background:color-mix(in srgb,var(--theme-panel,#18181b) 96%,var(--theme-accent) 4%);
-        box-shadow:0 8px 24px #0007; transform:scale(1.015);
-      }
-      [data-exp-part="launcher"][aria-expanded="true"] {
-        border-color:color-mix(in srgb,var(--theme-accent) 72%,transparent);
-        background:var(--theme-panel,#18181b);
-        box-shadow:0 0 0 1px color-mix(in srgb,var(--theme-accent) 22%,transparent),0 8px 26px #0008;
-        transform:scale(1.01);
-      }
-      [data-exp-part="launcher"].is-dragging {
-        cursor:grabbing; transform:scale(1.03); box-shadow:0 10px 28px #0009;
-      }
-      [data-exp-part="launcher"].update-available::after {
-        content:"↑"; position:absolute; top:-4px; right:-4px; width:14px; height:14px; display:grid; place-items:center;
-        border:2px solid var(--theme-panel,#18181b); border-radius:4px; background:#f59e0b; color:#111114; font-size:var(--exp-font-size-small,11px); font-weight:950;
-        box-shadow:0 2px 6px #0007; z-index:4; pointer-events:none;
-      }
-      [data-exp-part="launcher"] .ring { position:absolute; top:50%; left:50%; width:44px; height:44px; pointer-events:none; transform:translate(-50%,-50%); }
-      [data-exp-part="launcher"] .track { fill:none; stroke:color-mix(in srgb,var(--theme-line,#34343b) 72%,transparent); stroke-width:2.5; }
-      [data-exp-part="launcher"] .fill { fill:none; stroke:var(--theme-accent,#9147ff); stroke-width:2.5; stroke-linecap:round; transition:.2s stroke; }
-      [data-exp-part="launcher"] .icon { position:absolute; top:50%; left:50%; width:40px; height:40px; pointer-events:none; z-index:1; transform:translate(-50%,-50%); }
-      [data-exp-part="dock"] {
-        position:fixed; right:12px; top:auto; bottom:auto;
-        display:none; width:min(var(--exp-menu-width,260px), calc(100vw - 24px)); max-width:calc(100vw - 24px);
-        height:max-content; min-height:0; max-height:none; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; flex:0 0 auto;
-        transition:.15s width;
-        padding:9px 9px 4px; background:var(--theme-bg); border:1px solid var(--theme-line); border-radius:14px; box-shadow:0 18px 50px #0008;
-      }
-      [data-exp-part="dock"].fl-rail-open { display:block; height:max-content; min-height:0; max-height:none; }
-      [data-exp-part="dock"]:focus { outline:none; }
-      [data-exp-part="dock"] :is(.fl-tool-body,.row,.group,.section,.fl-tool-title) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
-      [data-exp-part="dock"] :is(input,select,textarea) { min-width:0; max-width:100%; }
-      [data-exp-part="dock"] :is(option,optgroup) { background:var(--theme-panel) !important; color:var(--theme-text) !important; }
-      .menu-head {
-        position:relative;
-        display:grid; grid-template-columns:minmax(0,1fr) auto;
-        align-items:start; gap:8px; width:100%;
-      }
-      .header-actions { display:flex; align-items:flex-start; gap:5px; position:static; }
-      [data-exp-part="close"] {
-        width:30px; height:30px; min-width:30px; padding:0;
-        border:1px solid #3a3a42; border-radius:8px; background:#151519; color:#b8b8c0;
-        cursor:pointer;
-      }
-      ${supportControlCss()}
-      .header-brand {
-        display:grid; grid-template-columns:38px minmax(0,1fr);
-        align-items:center; gap:8px; min-width:0; width:100%;
-      }
-      .header-icon {
-        box-sizing:border-box; width:38px; height:38px; display:grid; place-items:center;
-        border:1px solid color-mix(in srgb,var(--theme-accent) 48%,var(--theme-line));
-        border-radius:9px; background:var(--theme-panel);
-        box-shadow:inset 0 0 0 1px color-mix(in srgb,#000 22%,transparent);
-      }
-      .header-icon .menu-icon { width:38px; height:38px; display:block; }
-      .header-copy { min-width:0; overflow:hidden; }
-      .header-title-row { display:flex; align-items:center; gap:6px; min-width:0; flex-wrap:wrap; }
-      [data-exp-part="title"] { margin:0; font-size:15px; font-weight:800; line-height:1.1; }
-      [data-exp-part="version"] {
-        min-height:18px; padding:1px 6px; border:1px solid color-mix(in srgb,var(--theme-line) 66%,var(--theme-accent) 34%); border-radius:5px;
-        background:color-mix(in srgb,var(--theme-panel) 88%,var(--theme-accent) 12%); color:var(--theme-accent2,var(--theme-accent)); cursor:pointer; font:800 var(--exp-font-size-small,11px)/1 ui-sans-serif,system-ui,sans-serif;
-        white-space:nowrap;
-      }
-      [data-exp-part="version"]:hover,
-      [data-exp-part="version"]:focus-visible {
-        border-color:var(--theme-accent); background:color-mix(in srgb,var(--theme-panel) 80%,var(--theme-accent) 20%); color:var(--theme-text); outline:none;
-      }
-      [data-exp-part="subtitle"] {
-        margin-top:2px; font-size:var(--exp-font-size-small,11px); line-height:1.2; color:#adadb8;
-        white-space:normal; overflow-wrap:anywhere;
-      }
-      [data-exp-part="close"] { font:18px/1 Arial,sans-serif; }
-      [data-exp-part="close"]:hover,
-      [data-exp-part="close"]:focus-visible { border-color:var(--theme-accent); color:var(--theme-text); background:color-mix(in srgb,var(--theme-panel) 84%,var(--theme-accent) 16%); outline:none; }
-      .header-divider { height:1px; width:100%; margin:5px 0; background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--theme-accent) 53%,transparent) 50%,transparent); }
-      .update-notice {
-        position:fixed; display:block; width:100%; max-width:calc(100vw - 24px); margin:0; padding:10px;
-        box-sizing:border-box;
-        border:1px solid color-mix(in srgb,var(--theme-accent) 62%,var(--theme-line)); border-radius:10px;
-        background:
-          linear-gradient(
-            180deg,
-            color-mix(in srgb,var(--theme-panel) 88%,var(--theme-accent) 12%),
-            var(--theme-bg) 76%
-          );
-        color:var(--theme-text);
-        box-shadow:0 10px 28px #0008; z-index:12;
-      }
-      .update-notice[hidden] { display:none; }
-      .update-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding-right:22px; }
-      .update-heading { min-width:0; }
-      .update-title { font-size:var(--exp-font-size-body,13px); line-height:1.25; font-weight:850; color:var(--theme-text); }
-      .update-version {
-        flex:none; padding:2px 6px;
-        border:1px solid color-mix(in srgb,var(--theme-accent) 62%,var(--theme-line));
-        border-radius:5px;
-        background:color-mix(in srgb,var(--theme-panel) 82%,var(--theme-accent) 18%);
-        color:var(--theme-text);
-        font-size:var(--exp-font-size-small,11px); font-weight:800; white-space:nowrap;
-      }
-      .update-text { margin-top:6px; font-size:var(--exp-font-size-small,11px); line-height:1.45; color:var(--theme-muted); white-space:normal; overflow:visible; }
-      .update-list { margin:7px 0 0; padding:0 0 0 15px; color:var(--theme-text); font-size:var(--exp-font-size-small,11px); line-height:1.4; scrollbar-width:thin; }
-      .update-list li::marker { color:var(--theme-accent); }
-      .update-list li + li { margin-top:3px; }
-      .update-footer { display:flex; justify-content:flex-end; gap:6px; margin-top:8px; padding-top:7px; border-top:1px solid var(--theme-line); }
-      .update-action,
-      .update-release,
-      .update-dismiss,
-      .life-btn {
-        border:1px solid var(--theme-line); border-radius:7px;
-        background:var(--theme-bg); color:var(--theme-text); cursor:pointer;
-      }
-      .update-action,
-      .update-release { min-height:27px; padding:0 10px; font-size:var(--exp-font-size-small,11px); font-weight:800; }
-      .update-action,
-      .update-release { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
-      /* The release control is a link in the shared notice; it reads as a button, not as link text. */
-      .exp-core-theme a.update-release { color:var(--theme-text); text-decoration:none; }
-      .update-action[hidden],
-      .update-release[hidden] { display:none; }
-      .update-action {
-        border-color:var(--theme-accent);
-        background:color-mix(in srgb,var(--theme-panel) 68%,var(--theme-accent) 32%);
-        color:var(--theme-text);
-      }
-      .update-release {
-        border-color:color-mix(in srgb,var(--theme-line) 78%,var(--theme-accent) 22%);
-        background:var(--theme-panel);
-        color:var(--theme-text);
-      }
-      .update-dismiss {
-        position:absolute; top:7px; right:7px; width:23px; height:23px; padding:0;
-        border-color:transparent; background:transparent; color:var(--theme-muted); font-family:Arial,sans-serif; font-size:15px; line-height:1;
-      }
-      .update-action:hover,
-      .update-action:focus-visible,
-      .update-release:hover,
-      .update-release:focus-visible,
-      .update-dismiss:hover,
-      .update-dismiss:focus-visible,
-      .life-btn:hover {
-        border-color:var(--theme-accent);
-        color:var(--theme-text);
-        outline:none;
-      }
-      .update-action:hover,
-      .update-action:focus-visible {
-        background:color-mix(in srgb,var(--theme-panel) 55%,var(--theme-accent) 45%);
-      }
-      .update-release:hover,
-      .update-release:focus-visible {
-        background:color-mix(in srgb,var(--theme-panel) 88%,var(--theme-accent) 12%);
-      }
-      .toast { margin-bottom:7px; padding:6px 8px; border:1px solid #34343b; border-radius:8px; background:#18181b; color:#efeff1; font-size:var(--exp-font-size-small,11px); box-shadow:0 8px 24px #0006; }
-      .toast[hidden] { display:none; }
-      .fl-tool-panel { position:relative; margin-top:5px; border:1px solid #27272d; background:#19191e; border-radius:9px; overflow:visible; }
-      .fl-tool-header { display:flex; justify-content:space-between; align-items:flex-start; height:auto; min-height:0; padding:7px 8px; cursor:pointer; border-radius:8px; }
-      .fl-tool-header:hover { background:color-mix(in srgb,var(--theme-accent) 9%,transparent); }
-      .fl-tool-header.last-opened { box-shadow:inset 3px 0 0 var(--theme-accent2,var(--theme-accent)); }
-      .fl-tool-title { min-width:0; flex:1; font-size:var(--exp-font-size-body,13px); font-weight:700; white-space:normal; overflow-wrap:anywhere; }
-      .fl-tool-chevron { background:none; border:0; color:#adadb8; cursor:pointer; }
-      .fl-tool-body { padding:0 10px 8px; }
-      .fl-tool-body:not(.fl-tool-hidden) { display:grid; height:auto; min-height:0; max-height:none; overflow:visible; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; column-gap:8px; }
-      .exp-core-theme .fl-tool-body:not(.fl-tool-hidden) { grid-template-columns:minmax(0,1fr); }
-      .exp-core-theme .fl-tool-body:not(.fl-tool-hidden) > * { grid-column:1/-1; }
-      .fl-tool-body > :is(.fl-switch,.mini-row,.life-btn) { min-width:0; }
-      .fl-tool-body > :is(.diag) { grid-column:1/-1; }
-      .fl-tool-hidden { display:none !important; }
-      .fl-switch,
-      .mini-row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; height:auto; min-height:0; padding:6px 0; }
-      .fl-switch + .fl-switch,
-      .mini-row + .mini-row { border-top:1px solid #26262b; }
-      .fl-switch-text,
-      .mini-row > span {
-        min-width:0;
-        font-size:var(--exp-font-size-body,13px);
-        line-height:1.25;
-        white-space:normal;
-        word-break:normal;
-        overflow-wrap:break-word;
-        hyphens:none;
-      }
-      .toggleSwitch {
-        position:relative; box-sizing:border-box; flex:none; width:34px; height:20px;
-        border:1px solid color-mix(in srgb,var(--theme-line) 88%,var(--theme-muted) 12%);
-        border-radius:6px;
-        background:color-mix(in srgb,var(--theme-bg) 84%,var(--theme-panel) 16%);
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.018);
-        cursor:pointer;
-        transition:.15s background,.15s border-color;
-      }
-      .toggleSwitch::after {
-        content:""; position:absolute; top:2px; left:2px; width:14px; height:14px;
-        box-sizing:border-box; border:0; border-radius:4px;
-        background:color-mix(in srgb,var(--theme-muted) 82%,var(--theme-text) 18%);
-        box-shadow:none;
-        transition:.15s transform,.15s background;
-      }
-      .toggleSwitch[aria-checked="true"],button[aria-pressed="true"] {
-        border-color:${expChosenStyle().border};
-        background:${expChosenStyle().fill};
-      }
-      .toggleSwitch[aria-checked="true"]::after {
-        transform:translateX(14px);
-        background:var(--theme-text);
-      }
-      .life-btn { width:100%; min-height:28px; margin-top:6px; font-size:var(--exp-font-size-body,13px); }
-      .life-btn.last-opened { box-shadow:inset 3px 0 0 var(--theme-accent2,var(--theme-accent)); }
-      .select-lite { min-width:0; max-width:72px; background:#111114; color:#efeff1; border:1px solid #34343b; border-radius:6px; padding:4px 6px; font-size:var(--exp-font-size-body,13px); }
-      .auth-required {
-        grid-column:1/-1;
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:8px;
-        margin-top:6px;
-        padding:7px 8px;
-        border:1px solid color-mix(in srgb,#f59e0b 46%,var(--theme-line));
-        border-radius:7px;
-        background:color-mix(in srgb,var(--theme-panel) 84%,#f59e0b 16%);
-        color:#ffe5a8;
-        font-size:var(--exp-font-size-small,11px);
-        font-weight:800;
-      }
-      .auth-required[hidden] { display:none !important; }
-      .auth-required .life-btn {
-        width:auto;
-        min-width:112px;
-        margin:0;
-        flex:0 0 auto;
-      }
-      .auth-advanced { margin-top:2px; border:1px solid var(--theme-line); border-radius:7px; background:var(--theme-inset); padding:6px 8px; }
-      .auth-advanced > summary { cursor:pointer; list-style:none; color:var(--theme-muted); font-size:var(--exp-font-size-body,13px); font-weight:600; user-select:none; }
-      .auth-advanced > summary::-webkit-details-marker { display:none; }
-      .auth-advanced[open] > summary { margin-bottom:6px; color:var(--theme-text); }
-      .auth-advanced-body { display:flex; flex-direction:column; gap:6px; }
-      .auth-hint { color:var(--theme-muted); font-size:var(--exp-font-size-small,11px); line-height:1.35; }
-      .auth-input { width:100%; min-height:30px; border:1px solid var(--theme-line); border-radius:6px; background:var(--theme-inset); color:var(--theme-text); padding:6px 8px; font-size:var(--exp-font-size-body,13px); }
-      .auth-input:focus { outline:2px solid var(--theme-focus); outline-offset:2px; border-color:var(--theme-focus); }
-      .theme-row { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:28px; padding:6px 0; font-size:var(--exp-font-size-body,13px); }
-      .fl-tool-panel { border-color:var(--theme-line); background:var(--theme-panel); }
-      .fl-tool-body { border-color:var(--theme-line); background:var(--theme-bg); color:var(--theme-text); }
-      .select-lite,
-      .life-btn { border-color:var(--theme-line); background:var(--theme-raised); color:var(--theme-text); }
-      .exp-core-theme a { color:var(--theme-link); }
-      .fl-tool-chevron,
-      [data-exp-part="subtitle"] { color:var(--theme-muted); }
-      .exp-core-theme[data-ui-theme="contrast"] .toggleSwitch { border:2px solid #fff; background:#050505; }
-      .exp-core-theme[data-ui-theme="contrast"] .toggleSwitch::after { top:0; left:0; border:1px solid #050505; background:#fff; }
-      .exp-core-theme[data-ui-theme="contrast"] .toggleSwitch[aria-checked="true"] { background:#fff; border-color:#fff; }
-      .exp-core-theme[data-ui-theme="contrast"] .toggleSwitch[aria-checked="true"]::after { background:#050505; border-color:#fff; transform:translateX(14px); }
-      @media (forced-colors: active) {
-        .toggleSwitch { forced-color-adjust:none; border:1px solid CanvasText; background:Canvas; }
-        .toggleSwitch::after { border-color:CanvasText; background:CanvasText; }
-        .toggleSwitch[aria-checked="true"] { border-color:Highlight; background:Highlight; }
-        .toggleSwitch[aria-checked="true"]::after { border-color:HighlightText; background:HighlightText; }
-        button[aria-pressed="true"] { forced-color-adjust:none; border-color:Highlight; background:Highlight; color:HighlightText; }
-      }
-      .exp-core-theme[data-ui-theme="warm"] [data-exp-part="dock"]:not([data-exp-menu-layout="lean"]) {
-        border:1px solid color-mix(in srgb,var(--theme-line) 84%,var(--theme-accent) 16%) !important;
-        background-image:
-          radial-gradient(120% 65% at 50% -18%,color-mix(in srgb,var(--theme-accent) 9%,transparent),transparent 72%),
-          linear-gradient(180deg,color-mix(in srgb,var(--theme-panel) 42%,var(--theme-bg) 58%),var(--theme-bg) 44%) !important;
-        background-clip:padding-box !important;
-        box-shadow:0 18px 50px #0009,inset 0 1px 0 #ffedcf12;
-      }
-      .exp-core-theme[data-ui-theme="warm"] .header-icon {
-        background:linear-gradient(155deg,color-mix(in srgb,var(--theme-accent) 13%,var(--theme-panel)),var(--theme-panel) 70%);
-        box-shadow:inset 0 1px 0 #ffedcf20,0 2px 9px #0005;
-      }
-      .exp-core-theme[data-ui-theme="warm"] [data-exp-part="version"] {
-        border-color:color-mix(in srgb,var(--theme-line) 66%,var(--theme-accent) 34%);
-        background:color-mix(in srgb,var(--theme-panel) 88%,var(--theme-accent) 12%);
-        color:var(--theme-accent2);
-      }
-      .exp-core-theme[data-ui-theme="warm"] [data-exp-part="close"] {
-        border-color:var(--theme-line);background:var(--theme-panel);color:var(--theme-muted);
-      }
-      .exp-core-theme[data-ui-theme="warm"] .header-divider {
-        background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--theme-accent) 55%,transparent) 50%,transparent);
-      }
-      .exp-core-theme[data-ui-theme="warm"] :is(.fl-tool-header,.life-btn):not(.last-opened) {
-        box-shadow:inset 0 1px 0 #ffedcf0a;
-      }
-      .exp-core-theme[data-ui-theme="contrast"] .toggleSwitch[aria-checked="true"] {
-        background:#fff;
-        border-color:#fff;
-      }
-      .exp-core-theme[data-ui-theme="contrast"] .toggleSwitch[aria-checked="true"]::after {
-        background:#050505;
-        border-color:#fff;
-      }
-      @media (pointer:coarse) {
-        .toggleSwitch { width:46px; height:28px; min-width:46px; max-width:46px; min-height:28px; max-height:28px; }
-        .queue-switches>.fl-switch>.toggleSwitch { flex-basis:46px; }
-        .toggleSwitch::after { top:3px; left:3px; width:20px; height:20px; }
-        .toggleSwitch[aria-checked="true"]::after { transform:translateX(18px); }
-        .exp-core-theme[data-ui-theme="contrast"] .toggleSwitch::after { top:1px; left:1px; width:22px; height:22px; }
-        .exp-core-theme[data-ui-theme="contrast"] .toggleSwitch[aria-checked="true"]::after { transform:translateX(18px); }
-      }
-      .campaign-manager-title { min-width:0; font-size:var(--exp-font-size-body,13px); font-weight:800; color:var(--theme-text); }
-      .campaign-manager-summary { flex:0 0 auto; font-size:var(--exp-font-size-small,11px); font-weight:700; color:var(--theme-muted); }
-      .campaign-manager-note { padding:6px 8px 3px; font-size:var(--exp-font-size-small,11px); line-height:1.35; color:var(--theme-muted); }
-      .diag { display:none; box-sizing:border-box;width:100%;min-width:0;height:160px;max-height:160px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;box-shadow:inset 0 2px 6px #0006; margin-top:6px; padding:7px; border:1px solid #2b2b31; border-radius:7px; background:#101014; font:var(--exp-font-size-small,11px)/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; color:#b8b8c0; white-space:pre-wrap; }
-      .diag.open { display:block; }
-      .has-tooltip { position:relative; }
-      .has-tooltip::after { content:attr(data-tip); position:absolute; left:0; top:calc(100% + 4px); width:min(190px, calc(100vw - 48px)); max-width:100%; padding:6px 8px; border:1px solid #3b3b44; border-radius:7px; background:#0e0e10; color:#efeff1; box-shadow:0 6px 18px #0007; box-sizing:border-box; font-size:var(--exp-font-size-small,11px); line-height:1.35; white-space:normal; overflow-wrap:anywhere; opacity:0; pointer-events:none; z-index:999; transform:translateY(-2px); transition:.12s opacity,.12s transform; }
-      .has-tooltip:hover::after,
-      .has-tooltip:focus-visible::after { opacity:1; transform:translateY(0); }
-      .reduce-motion *,
-      .reduce-motion *::before,
-      .reduce-motion *::after { animation:none !important; transition:none !important; }
-      @media (max-width:700px) {
-        .badge-row { width:100%; }
-      }
-    `;
-  }
-
-function protectLauncherHost(host) {
-    host = host?.getRootNode?.().host || host;
-    if (!host || host.nodeType !== 1) return () => {};
-    host.dataset.expOwned = '1';
-    const shadow = host.shadowRoot;
-    const hostCss = `:host{all:initial!important;position:fixed!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;display:block!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:2147483647!important;isolation:isolate!important;transform:none!important;filter:none!important;clip:auto!important;clip-path:none!important;contain:none!important;content-visibility:visible!important;mix-blend-mode:normal!important}`;
-    let protectionSheet = null;
-    let protectionStyle = null;
-    let repairing = false;
-    const installHostCss = () => {
-      if (!shadow) return;
-      try {
-        const current = shadow.adoptedStyleSheets;
-        if (protectionSheet && current?.includes?.(protectionSheet)) return;
-        const view = host.ownerDocument?.defaultView || window;
-        const Sheet = view.CSSStyleSheet || (typeof CSSStyleSheet === 'function' ? CSSStyleSheet : null);
-        if (typeof Sheet === 'function' && Sheet.prototype?.replaceSync && current && typeof current[Symbol.iterator] === 'function') {
-          if (!protectionSheet) {
-            protectionSheet = new Sheet();
-            protectionSheet.replaceSync(hostCss);
-          }
-          if (![...current].includes(protectionSheet)) shadow.adoptedStyleSheets = [...current, protectionSheet];
-          return;
-        }
-      } catch {}
-      if (!protectionStyle) {
-        protectionStyle = document.createElement('style');
-        protectionStyle.dataset.expHostProtection = '1';
-        protectionStyle.textContent = hostCss;
-      }
-      if (!protectionStyle.isConnected) {
-        try { shadow.prepend(protectionStyle); } catch {}
-      }
-    };
-    const ensure = () => {
-      if (repairing) return;
-      repairing = true;
-      try {
-        const root = document.documentElement;
-        if (root && host.parentNode !== root) root.append(host);
-        if (host.hidden) host.hidden = false;
-        host.removeAttribute('hidden');
-        host.removeAttribute('inert');
-        if (host.getAttribute('aria-hidden') === 'true') host.removeAttribute('aria-hidden');
-        installHostCss();
-        if (typeof host.showPopover === 'function') {
-          if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual');
-          let open = false;
-          try { open = host.matches(':popover-open'); } catch {}
-          if (!open) { try { host.showPopover(); } catch {} }
-        }
-      } catch {}
-      repairing = false;
-    };
-    ensure();
-    const hostObserver = new MutationObserver(() => queueMicrotask(ensure));
-    hostObserver.observe(host, { attributes: true, attributeFilter: ['hidden', 'inert', 'aria-hidden', 'popover'] });
-    const rootObserver = new MutationObserver(() => {
-      if (host.parentNode !== document.documentElement) queueMicrotask(ensure);
-    });
-    rootObserver.observe(document.documentElement, { childList: true });
-    const timer = setInterval(ensure, 2000);
-    const onToggle = () => queueMicrotask(ensure);
-    host.addEventListener('toggle', onToggle);
-    return () => {
-      hostObserver.disconnect();
-      rootObserver.disconnect();
-      clearInterval(timer);
-      host.removeEventListener('toggle', onToggle);
-      if (protectionSheet && shadow?.adoptedStyleSheets) {
-        try { shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets].filter((sheet) => sheet !== protectionSheet); } catch {}
-      }
-      try { protectionStyle?.remove(); } catch {}
-    };
-  }
-
-function compareVersions(a, b) {
-    // Semantic version order: a leading "v" and build metadata are ignored, and a pre-release sorts below its release.
-    const parse = (value) => {
-      const [core, pre] = String(value || '').trim().replace(/^v/i, '').split('+')[0].split(/-(.*)/s);
-      return { core: core.split('.').slice(0, 3).map((part) => parseInt(part, 10) || 0), pre: pre ? pre.split('.') : [] };
-    };
-    const pa = parse(a), pb = parse(b);
-    for (let i = 0; i < 3; i += 1) {
-      const na = pa.core[i] || 0, nb = pb.core[i] || 0;
-      if (na !== nb) return na > nb ? 1 : -1;
+   A Reset begins anew under other names: from then on every name has the number of that Reset in front. What stands under
+   an older one is read by nobody again, whoever saved it and whenever, and it is deleted: at once, and each time a page
+   loads. A page saves nothing more once it sees that there was a Reset. Where that can't be read nothing is saved
+   either. And a value that could not be read is not saved over: the new one was made without knowing it. All this holds
+   only as long as every name goes through here. */
+const ExpKeep = (() => {
+  // Made anew by the script itself: in some browsers structuredClone returns an object of the page, out of the script's reach.
+  const copy = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  // older: the name an earlier version had for its count of Resets. Tabs that still run that version look there, so it goes
+  // along. stays(key): what outlives a Reset.
+  function open(id, { older, stays = () => false } = {}) {
+    const COUNT = `exp:resets:${id}`, SINCE = `exp:since:${id}`, counts = older ? [COUNT, older] : [COUNT], number = key => Number(GM_getValue(key, 0)) || 0, state = () => [...counts, SINCE].map(number);
+    let misses = 0, loaded = null, since = 0, resets = 0, heard = false, refused = null, listed = null, sign = ''; const unknown = new Set(), missed = () => { misses++; };
+    try { const now = state(); since = now.at(-1); resets = since || now.reduce((sum, value) => sum + value); loaded = now.join(); } catch {}
+    const front = since ? `exp:${since}:` : '', name = key => stays(key) ? key : front + key, before = key => (Number(/^exp:(\d+):/.exec(key)?.[1]) || 0) < number(SINCE);
+    // sign: a name that had a value when it was last read or saved. As long as it has one, a list without it is no list.
+    const list = () => { const all = GM_listValues(); if (sign && !all.includes(sign) && GM_getValue(sign) !== undefined) throw Error('Not all names'); return all; };
+    const names = start => { try { return list().filter(key => key.startsWith(front + start)).map(key => key.slice(front.length)); } catch { missed(); return []; } };
+    // A manager that failed may say nothing: then the name is on its list, but has no value. One list does for all that is read in a row.
+    const inList = key => { if (typeof GM_listValues !== 'function') return false; if (!listed) { listed = new Set(list()); queueMicrotask(() => { listed = null; }); } return listed.has(key); };
+    function read(key, fallback) {
+      let value; unknown.add(key);
+      try { value = GM_getValue(name(key)); if (value !== undefined) sign = name(key); if (value !== undefined || !inList(name(key))) unknown.delete(key); } catch {}
+      if (unknown.has(key)) missed();
+      return value ?? fallback;
     }
-    if (!pa.pre.length || !pb.pre.length) return pa.pre.length === pb.pre.length ? 0 : pa.pre.length ? -1 : 1;
-    for (let i = 0; i < Math.max(pa.pre.length, pb.pre.length); i += 1) {
-      const x = pa.pre[i], y = pb.pre[i];
-      if (x === undefined || y === undefined) return x === undefined ? -1 : 1;
-      if (x === y) continue;
-      const nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
-      if (nx && ny) return Number(x) > Number(y) ? 1 : -1;
-      if (nx !== ny) return nx ? -1 : 1;
-      return x > y ? 1 : -1;
+    // What run() gives, or null when something could not be read on the way: that is not the same as nothing being there.
+    function sure(run) { const had = misses, value = run(); return misses === had ? value : null; }
+    const outdated = () => { try { return state().join() !== loaded; } catch { return false; } };
+    // What is left from before the last Reset. A list without the count is no list.
+    function left() { const all = GM_listValues(); if (!all.includes(COUNT)) throw Error('Not all names'); return all.filter(key => before(key) && ![...counts, SINCE].includes(key) && !stays(key)); }
+    const sweep = () => { try { left().forEach(key => GM_deleteValue(key)); } catch {} };
+    if (since) sweep();
+    // Since a Reset this page did not know of, what it saved after it goes as well.
+    function refuse() { if (!heard) { heard = true; sweep(); } refused?.(); return false; }
+    // True once the value has arrived. Not before a value that could not be read has been read.
+    function set(key, value) {
+      if (outdated()) return refuse();
+      if (unknown.has(key)) return false;
+      try { state(); listed = null; GM_setValue(name(key), copy(value)); if (JSON.stringify(GM_getValue(name(key))) !== JSON.stringify(value)) return false; sign = name(key); return true; } catch { return false; }
     }
-    return 0;
+    // True once it is gone.
+    function remove(key) {
+      if (outdated()) return refuse();
+      try { state(); listed = null; GM_deleteValue(name(key)); if (GM_getValue(name(key)) !== undefined || inList(name(key))) return false; unknown.delete(key); return true; } catch { return false; }
+    }
+    // Throws when the Reset can't be noted, or the manager doesn't name what it has: then nothing has changed. And when
+    // something could not be deleted: it is out of use, but still there.
+    function reset() {
+      const was = state(), put = values => [...counts, SINCE].forEach((key, index) => { GM_setValue(key, values[index]); if (number(key) !== values[index]) throw Error('Reset not counted'); });
+      try { put([...was.slice(0, -1).map(value => value + 1), Math.max(Date.now(), was.at(-1) + 1)]); left(); } catch (error) { try { put(was); } catch {} throw error; }
+      sweep(); if (left().length) throw Error('Something is left');
+    }
+    // name: what a value is called in the manager. resets: the number of the last Reset before the page loaded, 0 when there
+    // was none. unread: that could not be read. missed: for a product that reads on its own and could not. onRefused: told of
+    // every value that was not saved because of a Reset.
+    return Object.freeze({ name, read, set, remove, names, sure, missed, reset, outdated, resets, unread: loaded === null, onRefused(run) { refused = run; } });
   }
-return Object.freeze({ THEME_MODES, CHARCOAL, PRODUCT_ACCENTS, SITE_ACCENTS, normalizeThemeMode, resolveTheme, UI_THEMES, SHARED_UI_THEMES, css, supportControlCss, protectLauncherHost, compareVersions });
+  return Object.freeze({ open, copy });
 })();
 
-/* Local diagnostic capture shared at build time by ExtraPotions products. */
-const ExtraPotionsDiagnostics = (() => {
-  const LIMIT = 100;
-  const supportedProducts = ["thread","dropper","ward"];
-  const protocol = 'exp-core-coordination-v1';
-  const entries = [], hooks = [], registrations = new Map();
-  const startedAt = new Date().toISOString();
+/* The one merge rule of Sync, used by the products and by the sync service (service/), so that every copy ends up the same.
+
+   Records are grouped as { kind: { id: { value, at } } }; at is the device's time of the last change in milliseconds. What was
+   removed is noted under _deleted as { "<kind> <id>": { id, at } } and forgotten after 90 days. A record without a time counts
+   as 0: it fills a gap and never replaces anything. */
+const ExpMerge = (() => {
+  const DELETED = '_deleted', KEPT_MS = 90 * 24 * 60 * 60 * 1000, UNSAFE = new Set(['__proto__', 'prototype', 'constructor']);
+  const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const stamp = record => Number(record?.at) || 0;
+  const names = group => plain(group) ? Object.keys(group).filter(name => !UNSAFE.has(name)) : [];
+
+  // Puts incoming into local; of two with the same time local's stays. changed: whether the result differs from local. When it
+  // does not, nothing has to be written, and that keeps two devices from echoing each other.
+  function merge(local, incoming, now = Date.now()) {
+    const records = Object.create(null), oldest = now - KEPT_MS;
+    for (const kind of names(local)) { records[kind] = Object.create(null); for (const id of names(local[kind])) records[kind][id] = local[kind][id]; }
+    const deleted = records[DELETED] ||= Object.create(null); let changed = false;
+    for (const key of names(incoming?.[DELETED])) {
+      const at = stamp(incoming[DELETED][key]); if (at <= oldest || at <= stamp(deleted[key])) continue;
+      deleted[key] = { id: key, at }; changed = true;
+    }
+    for (const kind of names(incoming)) {
+      if (kind === DELETED) continue;
+      for (const id of names(incoming[kind])) {
+        const record = incoming[kind][id], mine = records[kind]?.[id], gone = deleted[kind + ' ' + id], at = stamp(record);
+        if (!plain(record) || gone && stamp(gone) >= at || mine && stamp(mine) >= at) continue;
+        (records[kind] ||= Object.create(null))[id] = record; changed = true;
+      }
+    }
+    // A record that is not newer than its removal goes; one saved again afterwards stays.
+    for (const kind of Object.keys(records)) {
+      if (kind === DELETED) continue;
+      for (const id of Object.keys(records[kind])) { const gone = deleted[kind + ' ' + id]; if (gone && stamp(records[kind][id]) <= stamp(gone)) { delete records[kind][id]; changed = true; } }
+      if (!Object.keys(records[kind]).length) delete records[kind];
+    }
+    // Forgetting an old removal is not a change worth another round.
+    for (const key of Object.keys(deleted)) if (stamp(deleted[key]) <= oldest) delete deleted[key];
+    if (!Object.keys(deleted).length) delete records[DELETED];
+    return { records, changed };
+  }
+  return Object.freeze({ DELETED, plain, merge });
+})();
+
+/* Sync: the same records on every device that has the same address entered, the address of the person's own sync service
+   (service/). Without one it does nothing: nothing is compared, kept or sent.
+
+   A change gets the time it was noticed at, and the later one wins everywhere (merge.js). A device that joins takes what the
+   others have agreed on; what only it has is added. Every account has a state of its own: what this device last knew of it.
+   Only the records of the account that is signed in are sent and taken; what else the service holds is nobody's removal here.
+
+   ExpSync.create({ id, keep,
+     route,                    where the service keeps this product's records, such as '/ward'
+     part,                     the name of a second set of the same product: Dropper on Kick
+     account(), waiting,       whose records they are, '' while nobody is known, and what is said meanwhile
+     kinds,                    { name: { time(value), blank(value, id), fixed } }: the time a record brings along, if it has one;
+                               whether it is only a default; and fixed: all ids there are, where the product alone knows them, so
+                               that none is ever removed
+     read(account),            what the product holds, { name: { id: value } }: without a kind it has nothing saved of, also when
+                               it has a default for it, and null instead of it all while that can't be read or saved. What
+                               keep could not read is noticed here
+     write(account, values, differs)  saves what the devices agreed on, each kind from the oldest change to the newest; differs
+                               names the kinds that are not as they were. False when something was not saved
+     rows(), leads(), looked() rows of the product's own; whether this tab's report counts more than another's; called with every
+                               look, and once when the address is gone }) */
+const ExpSync = (() => {
+  const { DELETED, plain, merge } = ExpMerge, FIRST_MS = 3000, LOOK_MS = 5000, SOON_MS = 2000, ANSWER_MS = 15000, LATE_MS = 5000, QUICK_MS = 2000, SLACK_MS = 100, REPORT_MS = 5 * 60 * 1000, QUIET_MS = 12 * 60 * 1000, AHEAD_MS = 24 * 60 * 60 * 1000, CLOCK_MS = 60 * 1000, REFUSED = 'The script manager refused to read or save.';
+  const ADDRESS = /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[\w.~-]+)*$/i, stamp = record => Number(record?.at) || 0;
+  const sorted = value => Array.isArray(value) ? value.map(sorted) : plain(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+  const random = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('');
+  // For a product that has lost what it had: that was not removed. The device joins anew, and everything comes back from the others.
+  // False when something of it may still be there. The address and the device's number are read first: a list without one that is there
+  // is no list (keep.js).
+  const forget = (keep, id, part) => Boolean(keep.sure(() => { for (const what of ['address', 'device']) keep.read(`exp:v1:${id}-sync:${what}`); return keep.names(`exp:v1:${id}-sync:state${part ? '-' + part : ''}:`); })?.every(key => keep.remove(key)));
+
+  function create(options) {
+    const { id, keep, route, part, kinds, account } = options, name = what => `exp:v1:${id}-sync:${what}`, own = what => name(part ? `${what}-${part}` : what), product = part ? `${id}-${part}` : id;
+    const address = () => String(keep.read(name('address'), '') || ''), place = user => `${own('state')}:${user}`;
+    // ahead: by how much this device's clock is before the service's, as far as that is known. Every time given here is the service's.
+    // timed: once that is known. due: when the next look is to be; woke: when one came long after that, because the page had been asleep.
+    let stopped = true, busy = false, again = false, timer = 0, soon = 0, due = 0, woke = 0, seen = null, told = null, facts = null, ahead = 0, timed = false, fastest = QUICK_MS, self = '', reported = 0, changed = () => {};
+    const clock = () => Date.now() - ahead;
+    const say = (value, tone, sub) => { told = { value, tone, sub }; changed(); };
+
+    // What the product holds, or null when something of it can't be read: what is missing then was not removed.
+    const holds = user => keep.sure(() => options.read(user));
+    // Compares what the product holds with what was last known. What is known already is newer than the copy it was made from, even
+    // when this device's clock is slow. So is what was removed and is there again: somebody put it back, by an undo or an import.
+    // Something new has the time it brings along; else the time of now, or next to none on a device that joins: there it must
+    // not beat what the others have agreed on. Nothing comes from the future: a time that is more than most ahead was given while
+    // a clock was wrong. That is looked at only when this one has just been compared; else it may be the one that is slow.
+    function notice(user, most = Infinity) {
+      const [held, saved] = keep.sure(() => [options.read(user), keep.read(place(user), null)]) || []; if (!held) return null;
+      const joins = !plain(saved), state = joins ? {} : ExpKeep.copy(saved), now = clock(), after = record => Math.max(now, stamp(record) + 1);
+      // The state is there, so a list of names without it is no list.
+      if (!joins && !keep.names(place(user)).includes(place(user))) return null;
+      let found = false;
+      for (const [what, { time, blank, fixed }] of Object.entries(kinds)) {
+        const kind = `${user}/${what}`, known = state[kind] ||= {}, have = held[what];
+        // Nothing is saved where something was known. That is no removal, which leaves an empty record behind, but for example a Reset
+        // of an older version that knows of no Sync. It is forgotten here, and comes back from the others.
+        if (!have) { if (Object.keys(known).length) { state[kind] = {}; found = true; } continue; }
+        for (const [key, value] of Object.entries(have)) {
+          if (known[key] && same(known[key].value, value)) continue;
+          const gone = state[DELETED]?.[`${kind} ${key}`];
+          known[key] = { value, at: known[key] ? after(known[key]) : gone ? after(gone) : time ? Number(time(value)) || 0 : blank?.(value, key) ? 0 : joins ? 1 : now }; found = true;
+        }
+        if (!fixed) for (const key of Object.keys(known)) if (!Object.hasOwn(have, key)) { (state[DELETED] ||= {})[`${kind} ${key}`] = { id: `${kind} ${key}`, at: after(known[key]) }; delete known[key]; found = true; }
+      }
+      for (const group of Object.values(state)) for (const record of Object.values(group)) if (stamp(record) > now + most) { record.at = now; found = true; }
+      found ||= joins; return !found || keep.set(place(user), state) ? { state, found } : null;
+    }
+    // Gives the product what was agreed on; of what is fixed only what this version knows, the rest belongs to a newer one. What
+    // the product made of it is what is known from now on, so that it does not look like a change made here. When something was
+    // not saved or not removed nothing is remembered, and the next time tries again.
+    function take(user, records) {
+      const before = holds(user), names = Object.keys(kinds); if (!before) return false;
+      const agreed = what => Object.entries(records[`${user}/${what}`] || {}).filter(([key]) => !kinds[what].fixed || kinds[what].fixed.includes(key)).sort(([a, one], [b, other]) => stamp(one) - stamp(other) || (a < b ? -1 : 1));
+      const values = Object.fromEntries(names.map(what => [what, Object.fromEntries(agreed(what).map(([key, record]) => [key, record.value]))])), differs = names.filter(what => !same(before[what] || {}, values[what]));
+      if (differs.length && !options.write(user, values, differs)) return false;
+      const held = differs.length ? holds(user) : before; if (!held) return false;
+      if (differs.some(what => Object.keys(held[what] || {}).some(key => !Object.hasOwn(values[what], key)))) return false;
+      for (const what of differs) for (const [key, record] of agreed(what)) if (Object.hasOwn(held[what] || {}, key)) record.value = held[what][key];
+      return keep.set(place(user), records);
+    }
+    // From outside: of this account only. A time more than a day ahead would win for good, and what is fixed can't be removed.
+    function sane(records, user) {
+      const latest = clock() + AHEAD_MS, mine = name => name.startsWith(user + '/'), stays = key => Object.entries(kinds).some(([what, { fixed }]) => fixed && key.slice(0, key.indexOf(' ')).endsWith('/' + what));
+      return Object.fromEntries(Object.entries(plain(records) ? records : {}).filter(([kind, group]) => plain(group) && (kind === DELETED || mine(kind))).map(([kind, group]) =>
+        [kind, Object.fromEntries(Object.entries(group).filter(([key, record]) => Number.isFinite(record?.at) && record.at >= 0 && record.at <= latest && (kind === DELETED ? mine(key) && !stays(key) : record.value !== undefined)))]));
+    }
+
+    // For a file there is no other clock to compare with. A time more than a day ahead would not be taken by anybody.
+    function known(user) { const now = user && notice(user, AHEAD_MS); if (!now) throw Error(user ? REFUSED : options.waiting); return now; }
+    // A page that was asleep gets an old answer, or its next timer, before it has heard of what other tabs have saved since. It would
+    // save what it knew before over that. So it does nothing with it, and looks and asks again a moment later.
+    const late = time => Date.now() - time > LATE_MS, wakes = () => { const slept = Boolean(due) && late(due); if (slept) woke = Date.now(); due = 0; return slept; };
+    const ask = (method, where, data) => { let limit = 0; return new Promise((resolve, reject) => {
+      const since = Date.now(), ends = run => value => late(since + ANSWER_MS) && (since < woke || due && late(due)) ? reject(Object.assign(Error('Asleep'), { asleep: true })) : run(value);
+      // A script manager that was started again meanwhile says nothing any more, not even that the time is up.
+      limit = setTimeout(ends(() => reject(Error('Timed out'))), ANSWER_MS + LATE_MS);
+      GM_xmlhttpRequest({ method, url: address() + where, data, headers: { 'Content-Type': 'application/json' }, anonymous: true, timeout: ANSWER_MS,
+        onload: ends(({ status, responseText }) => { fastest = Math.min(fastest, Date.now() - since); try { if (status !== 200) throw Error('Status ' + status); resolve(JSON.parse(responseText)); } catch (error) { reject(error); } }), onerror: ends(() => reject(Error('Not reached'))), ontimeout: ends(() => reject(Error('Timed out'))) });
+    }).finally(() => clearTimeout(limit)); }, post = (what, body) => ask('POST', route + what, JSON.stringify(body));
+    // The service's time, before anything is noticed or saved. A page hears of what other tabs have saved before it gets the answer to
+    // what it asked later, as long as it is awake. An answer that took longer than the fastest on this page may have waited for a page
+    // that slept or stood still, however shortly; so it asks again.
+    // shortcut: the fifth answer counts, however long it took, and the fastest is measured anew: the connection has become a slower one.
+    async function time() { for (let tries = 1; ; tries++) { const since = Date.now(), answer = await ask('GET', '/'); if (Date.now() - since < fastest + SLACK_MS) return answer; if (tries === 5) { fastest = Infinity; return answer; } } }
+    const refused = () => say('Not Saved', 'bad', REFUSED);
+    async function sync() {
+      const user = account(), home = address(); if (stopped || !home) return;
+      if (!user) return say('Waiting', 'warn', options.waiting);
+      if (busy) { again = true; return; }
+      busy = true;
+      // After an answer: what time the service has, and whether it is still about the same account and address.
+      function current({ now }) {
+        const off = Date.now() - now; ahead = Math.abs(off) > CLOCK_MS ? off : 0; timed = true;
+        if (stopped || !address()) return false;
+        if (account() === user && address() === home) return true;
+        again = true; return false;
+      }
+      try {
+        // Its time first: what has changed here gets one now, and nobody knows how long this clock has been wrong.
+        if (!current(await time())) return;
+        const before = notice(user, CLOCK_MS); if (!before) return refused();
+        const answer = await post('/sync', { records: before.state }); if (!plain(answer?.records)) throw Error('Not a sync service');
+        if (!current(await time())) return;
+        // The product may have saved something meanwhile. The service has everything that was sent, so of two with the same time
+        // its record counts: all devices end up with the same one.
+        const now = notice(user, CLOCK_MS); if (!now || !take(user, merge(sane(answer.records, user), now.state, clock()).records)) return refused();
+        if (now.found) again = true;
+        say('Synced ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+      } catch ({ asleep }) {
+        if (asleep) { again = true; return; }
+        if (account() === user) notice(user); say('Not Reached', 'bad', 'This device keeps working on its own.');
+      }
+      finally { busy = false; if (again) { again = false; later(); } }
+    }
+    function later() { clearTimeout(soon); soon = setTimeout(sync, SOON_MS); }
+
+    // The report Diagnostics shows, for the service to keep: at most every five minutes for the device, whichever tab it is from.
+    // Where one tab counts more than the others, these send theirs only once that one has gone quiet.
+    async function report(now = false) {
+      const age = Date.now() - (reported || Number(keep.read(own('reported'), 0)) || 0), every = options.leads?.() === false ? QUIET_MS : REPORT_MS;
+      if (stopped || !address() || !now && age >= 0 && age < every) return;
+      reported = keep.set(own('reported'), Date.now()) ? 0 : Date.now();
+      try { await post('/diagnostics', { device: device(), label: label(), account: account(), report: facts() }); } catch { /* the next one is not far */ }
+    }
+    // The same one for as long as the page is open, also where it can't be saved: else this device would take itself for another.
+    function device() {
+      if (!self) { self = String(keep.read(name('device'), '')); if (!/^[a-z0-9]{16,32}$/.test(self)) keep.set(name('device'), self = random()); }
+      return self;
+    }
+    const chosen = () => String(keep.read(name('device-name'), '') || '');
+    function kindOfDevice() { const agent = navigator.userAgent || ''; return /iPad/.test(agent) || /Macintosh/.test(agent) && navigator.maxTouchPoints > 1 ? 'iPad' : (agent.match(/iPhone|Android|Windows|Macintosh|CrOS|Linux/) || ['Unknown'])[0]; }
+    const label = () => chosen() || kindOfDevice();
+
+    // Changes are looked for while the page is on screen; the first time, and when somebody else has signed in, in any case. Not while the
+    // service is being asked for its time for the first time: a change would get the time of a clock that may be wrong.
+    function look() {
+      clearTimeout(timer); timer = 0; options.looked?.(); if (stopped) return;
+      if (!address()) { if (told) { told = null; changed(); } return; }
+      const slept = wakes(), next = slept ? FIRST_MS : LOOK_MS; due = Date.now() + next; timer = setTimeout(look, next); const user = account();
+      if (user !== seen) { seen = user; sync(); } else if (!slept && !document.hidden && user && (timed || !busy) && notice(user)?.found) later();
+      if (!document.hidden || options.leads?.()) report();
+    }
+    // Shown again, or given an address: at once.
+    const afresh = () => { wakes(); seen = null; look(); }, shown = () => { if (!document.hidden) afresh(); };
+
+    return Object.freeze({
+      get address() { return stopped ? '' : address(); }, get status() { return told || { value: address() ? 'On' : 'Off' }; }, get chosen() { return chosen(); }, get kindOfDevice() { return kindOfDevice(); },
+      rows: () => address() && options.rows?.() || [], post, report, device, label,
+      // Only a person changes where the records go: a page can send events of its own to the field.
+      use(text, event) {
+        if (!event?.isTrusted) return;
+        const typed = String(text).trim().replace(/^https?:\/\//i, '').replace(/\/+$/, ''), next = typed && 'https://' + typed;
+        if (next && !ADDRESS.test(next)) return say('Not an Address', 'bad');
+        if (!(next ? keep.set(name('address'), next) : keep.remove(name('address')))) return refused();
+        told = null; afresh();
+      },
+      call(text) { const next = String(text).replace(/\s+/g, ' ').trim().slice(0, 30); if (next) keep.set(name('device-name'), next); else keep.remove(name('device-name')); },
+      // The same records as a file, for devices without a service. True when it brought something new.
+      write() { return { product, records: known(account()).state }; },
+      read(file) {
+        const user = account(), now = known(user);
+        if (!plain(file?.records)) throw Error('This is not a sync file.');
+        if (file.product !== product) throw Error('This sync file is from another product or site.');
+        const next = merge(now.state, sane(file.records, user), clock()); if (!take(user, next.records)) throw Error(REFUSED);
+        if (address()) later(); return next.changed;
+      },
+      start(wired) { ({ report: facts, changed } = wired); stopped = false; document.addEventListener('visibilitychange', shown); timer = setTimeout(look, FIRST_MS); },
+      stop() { stopped = true; clearTimeout(timer); clearTimeout(soon); document.removeEventListener('visibilitychange', shown); },
+    });
+  }
+  return Object.freeze({ create, forget });
+})();
+
+/* What happens on a page after it has loaded. onAddress tells about every change of the address, whoever made it: sites
+   change it without loading a page. onChange tells which elements got or lost children. */
+const ExpPage = (() => {
+  function onAddress(callback) {
+    const undo = []; let last = location.href;
+    const look = () => { if (location.href === last) return; last = location.href; callback(last); };
+    const on = (target, type) => { target.addEventListener(type, look); undo.push(() => target.removeEventListener(type, look)); };
+    on(globalThis, 'popstate'); on(globalThis, 'hashchange');
+    // The page's own calls are only seen here: a script manager may keep the script apart from the page.
+    if (globalThis.navigation) on(navigation, 'currententrychange');
+    else for (const name of ['pushState', 'replaceState']) {
+      const original = history[name], wrapped = function (...args) { const result = Reflect.apply(original, this, args); look(); return result; };
+      history[name] = wrapped; undo.push(() => { if (history[name] === wrapped) history[name] = original; });
+    }
+    return () => { for (const step of undo.splice(0)) step(); };
+  }
+  // In batches of at most 32, and after 8 ms of work the page gets a turn: one task with a whole page's changes froze
+  // Reddit for seconds. Changes inside our own elements, or of nothing but them, are not told.
+  function onChange(callback) {
+    const WAIT = 60, BATCH = 32, WORK = 8, changed = new Set(), own = node => node.nodeType === 1 && node.dataset?.expOwned === '1'; let timer = 0;
+    function tell() {
+      const from = performance.now(); timer = 0;
+      while (changed.size) {
+        const roots = []; for (const node of changed) { changed.delete(node); if (node.isConnected) roots.push(node); if (roots.length === BATCH) break; }
+        if (roots.length) callback(roots);
+        if (changed.size && performance.now() - from >= WORK) { timer = setTimeout(tell, 0); return; }
+      }
+    }
+    const observer = new MutationObserver(records => {
+      for (const { target, addedNodes, removedNodes } of records) if (target.nodeType === 1 && !target.closest('[data-exp-owned="1"]') && ![...addedNodes, ...removedNodes].every(own)) changed.add(target);
+      if (changed.size && !timer) timer = setTimeout(tell, WAIT);
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    return () => { observer.disconnect(); clearTimeout(timer); changed.clear(); };
+  }
+  return Object.freeze({ onAddress, onChange });
+})();
+
+/* Puts a stylesheet on a page in whichever way the site and the browser allow: through the script manager, as a constructed
+   sheet, or as a plain element. A site's rules can drop a sheet without an error, so each way first has to colour a probe. */
+const ExpStyle = (() => {
+  // Where a script runs apart from the page (Firefox), only the page's own window takes a constructed sheet.
+  const view = () => { try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow?.document) return unsafeWindow; } catch {} return window; };
+  function shows(token) {
+    const probe = document.createElement('span'); probe.setAttribute('data-' + token, ''); (document.body || document.documentElement).append(probe);
+    const seen = getComputedStyle(probe).color === 'rgb(1, 2, 3)'; probe.remove(); return seen;
+  }
+  function element(make, text) {
+    let node = make(text); if (!node) return null;
+    const own = () => { node.dataset.expOwned = '1'; }; own();
+    return { set(next) { try { node.textContent = next; } catch { const old = node; node = make(next); own(); old.remove(); } }, on: () => node.isConnected, remove() { node.remove(); } };
+  }
+  function constructed(text) {
+    const page = view(), sheet = new page.CSSStyleSheet(), list = () => [...document.adoptedStyleSheets];
+    const put = sheets => { try { document.adoptedStyleSheets = sheets; } catch { Object.getOwnPropertyDescriptor(page.Document.prototype, 'adoptedStyleSheets').set.call(document, sheets); } };
+    const set = next => { try { sheet.replaceSync(next); } catch { page.Function('sheet', 'text', 'sheet.replaceSync(text)')(sheet, next); } };
+    set(text); put([...list(), sheet]);
+    return { set, on: () => list().includes(sheet), remove() { put(list().filter(one => one !== sheet)); } };
+  }
+  const plain = text => { const node = document.createElement('style'); node.textContent = text; document.documentElement.append(node); return node; };
+  const WAYS = [
+    text => typeof GM_addElement === 'function' && element(next => GM_addElement(document.documentElement, 'style', { textContent: next }), text),
+    text => typeof GM_addStyle === 'function' && element(next => GM_addStyle(next), text),
+    constructed, text => element(plain, text),
+  ];
+  // Returns { text, active(), remove() }; text can be set.
+  function add(css) {
+    let text = String(css || ''), live = null;
+    const token = 'exp' + Math.random().toString(36).slice(2, 10), probed = `${text}\n[data-${token}]{color:rgb(1, 2, 3)!important}`;
+    for (const way of WAYS) { live = null; try { live = way(probed) || null; if (live && shows(token)) break; } catch {} try { live?.remove(); } catch {} live = null; }
+    if (live) live.set(text); else live = element(plain, text);
+    return Object.freeze({ get text() { return text; }, set text(next) { text = String(next || ''); live.set(text); }, active: () => live.on(), remove: () => live.remove() });
+  }
+  return Object.freeze({ add });
+})();
+
+/* The colours a product gives its site: the menu's charcoal, with the product's own colour shaded so that it can be read (4.5:1)
+   on the page, on panels and on raised parts. System follows the device while it is chosen. */
+const ExpSiteColors = (() => {
+  const CHARCOAL = Object.freeze({
+    light: Object.freeze({ bg: '#dcdad7', panel: '#ebe9e6', raised: '#d2cfcb', inset: '#d8d5d1', line: '#86807a', text: '#1c1a19', muted: '#57524d', onAccent: '#ffffff' }),
+    dark: Object.freeze({ bg: '#141416', panel: '#1d1d20', raised: '#29292d', inset: '#0f0f11', line: '#6c6c74', text: '#ececee', muted: '#a8a8ae', onAccent: '#141416' }),
+  });
+  const ACCENT = Object.freeze({ dropper: Object.freeze({ light: '#7529d2', dark: '#ae74f6' }), ward: Object.freeze({ light: '#0c653e', dark: '#1fbf7a' }), thread: Object.freeze({ light: '#a62d00', dark: '#ff5414' }) });
+  const device = () => matchMedia('(prefers-color-scheme: dark)');
+  // choice: light or dark; anything else is the device's.
+  function sitePalette(choice, product) {
+    const id = choice === 'light' || choice === 'dark' ? choice : 'system', mode = id !== 'system' ? id : device().matches ? 'dark' : 'light';
+    return { ...CHARCOAL[mode], accent: ACCENT[product][mode], id, mode };
+  }
+  // css(palette, scope) returns the styles; scope is a selector that only matches while they are wanted.
+  function createSiteColors({ product, css }) {
+    const root = document.documentElement, scope = `html[data-exp-site-colors="${product}"]`; let choice = 'system', watching = null, style = null;
+    function paint() {
+      const palette = sitePalette(choice, product), text = css(palette, scope);
+      if (!style?.isConnected) { style = document.createElement('style'); style.id = 'exp-site-colors-' + product; style.dataset.expOwned = '1'; (document.head || root).append(style); }
+      if (style.textContent !== text) style.textContent = text;
+      root.dataset.expSiteColors = product; root.dataset.expSitePalette = 'charcoal-' + palette.mode;
+    }
+    const follow = () => { if (choice === 'system') paint(); };
+    return Object.freeze({
+      apply(next) { choice = next; if (!watching) { watching = device(); watching.addEventListener('change', follow); } paint(); },
+      clear() { watching?.removeEventListener('change', follow); watching = null; style?.remove(); style = null; if (root.dataset.expSiteColors === product) { delete root.dataset.expSiteColors; delete root.dataset.expSitePalette; } },
+    });
+  }
+  return Object.freeze({ sitePalette, createSiteColors });
+})();
+
+/* Where a closed menu may sit: clear of what a site keeps in place, such as a chat button or the buttons in its header.
+   What scrolls under it is not avoided, or it would jump around while the page scrolls. */
+const ExpPlace = (() => {
+  const CONTROL = 'a[href],button,input,select,textarea,summary,iframe,[role=button],[role=link],[role=menuitem],[role=tab]';
+  const CLEAR = 8, STEP = 16;
+  const up = node => node.parentElement || (node.parentNode instanceof ShadowRoot ? node.parentNode.host : null);
+
+  // The control at a point, if it stays there while the page scrolls.
+  function pinnedAt(x, y, own) {
+    let hit = document.elementsFromPoint(x, y).find(node => node !== document.documentElement && node !== document.body && node !== own);
+    // A widget in an open shadow root (Allbirds' "Shop Deals") hit-tests as its host: look inside.
+    for (let depth = 0, inner; hit?.shadowRoot && depth < 4 && (inner = hit.shadowRoot.elementsFromPoint(x, y).find(node => node.getRootNode() === hit.shadowRoot)); depth++) hit = inner;
+    let control = hit; while (control && !control.matches(CONTROL)) control = up(control);
+    if (!control) return null;
+    let scrolls = false;
+    for (let node = control; node && node !== document.body && node !== document.documentElement; node = up(node)) {
+      if (node.matches('[role=banner]') || node.matches('header') && !node.parentElement?.closest('article,aside,main,nav,section')) return control;
+      const style = getComputedStyle(node), scroller = node !== control && /auto|scroll/.test(style.overflowY) && node.scrollHeight > node.clientHeight;
+      // An app that scrolls inside a container covering the whole window: its content is the page.
+      if (scroller && node.clientWidth >= innerWidth * .9 && node.clientHeight >= innerHeight * .9) return null;
+      scrolls ||= scroller;
+      if (style.position === 'fixed') return control;
+      // A sticky bar stays put; a tall sticky column (Reddit's sidebar) is page content.
+      if (style.position === 'sticky') return node.getBoundingClientRect().height <= innerHeight * .25 ? control : null;
+    }
+    // A window that never scrolls (Twitch signed out) keeps everything outside its scrolling containers in place.
+    const page = document.scrollingElement || document.documentElement;
+    return !scrolls && page.scrollHeight <= page.clientHeight + 1 ? control : null;
+  }
+  // Each sample is a full hit test, so the grid is as coarse as the smallest control worth avoiding allows.
+  function controlsUnder(box, own) {
+    const found = new Set();
+    for (let y = box.top; y <= box.bottom; y += STEP) for (let x = box.left; x <= box.right; x += STEP) if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight) { const control = pinnedAt(x, y, own); if (control) found.add(control); }
+    return [...found].map(node => node.getBoundingClientRect()).filter(rect => rect.width && rect.height);
+  }
+  // How far a box in the window has to move up (negative) or down to be clear of them: as little as possible, and 0 when it
+  // is clear already or there is no such place. own: the element whose place this is; known: boxes a product knows of itself.
+  function shift({ left, top, right, bottom }, own, known = []) {
+    const wide = { left: left - CLEAR, right: right + CLEAR }, at = by => ({ ...wide, top: top - CLEAR + by, bottom: bottom + CLEAR + by });
+    const hits = (by, all) => all.some(box => box.left < wide.right && box.right > wide.left && box.top < at(by).bottom && box.bottom > at(by).top);
+    const free = (by, all) => top + by >= CLEAR && bottom + by <= innerHeight - CLEAR && !hits(by, all);
+    let blockers = [...known], by = 0;
+    for (let round = 0; round < 4; round++) {
+      const more = controlsUnder(at(by), own); if (!more.length && !hits(by, known)) return by;
+      blockers = blockers.concat(more);
+      const places = blockers.flatMap(box => [Math.floor(box.top - bottom - CLEAR), Math.ceil(box.bottom - top + CLEAR)]).filter(next => free(next, blockers));
+      if (!places.length) return 0;
+      by = places.reduce((best, next) => Math.abs(next) < Math.abs(best) ? next : best);
+    }
+    return by;
+  }
+  // Such buttons come and go after a page has loaded. check() runs once changes and scrolling pause, and at most every two
+  // seconds while they go on (an endless feed never pauses). It returns whether it found something new: a page that keeps
+  // changing but gives the same answer is asked less and less often, down to every four seconds.
+  function watch(check) {
+    const PAUSE = 300, LIMIT = 2000, REST = 4000;
+    let timer = 0, changed = 0, since = 0, last = -REST, gap = 0;
+    const poke = () => { changed = performance.now(); if (!timer) { since = changed; timer = setTimeout(look, Math.max(PAUSE, last + gap - changed)); } };
+    const look = () => {
+      const now = performance.now(), wait = Math.min(changed + PAUSE, since + LIMIT) - now;
+      if (wait > 1) { timer = setTimeout(look, wait); return; }
+      // A hidden page is not measured at all; its next change after it is shown again is.
+      timer = 0; if (document.hidden) return;
+      last = now; gap = check() ? 0 : Math.min(REST, Math.max(1000, gap * 2));
+    };
+    const observer = new MutationObserver(poke); observer.observe(document.documentElement, { childList: true, subtree: true });
+    addEventListener('scroll', poke, { passive: true, capture: true }); addEventListener('resize', poke);
+    poke();
+    return () => { clearTimeout(timer); observer.disconnect(); removeEventListener('scroll', poke, { capture: true }); removeEventListener('resize', poke); };
+  }
+  return Object.freeze({ shift, watch });
+})();
+
+/* The menu: one object per product. Its closed form (Dropper's card, an edge tab) is the top of the open menu, and
+   messages are drawers of the same object. A product describes what is in it; only this file touches its DOM.
+
+   describe(state) returns { title, sub, percent, quick, card, drawers }. The state is one of open, tab, card (the top with the
+   card's details), line (the top alone) and none; closed() chooses among the last four.
+   quick    { icon, label, press }                a button in the top itself, while the menu is closed
+   card     { big, small, state, tone, buttons }
+   drawer   { id, name, icon, live, rows }        rows may be a function: it is only asked while the drawer is open
+   row      { kind, id, label, … }, one of
+     switch  on, set(on)                           pick   value, options [value | [value, label]], set(value)
+     field   value, placeholder, number, set(text, event)  find   value, placeholder, set(text) with every key
+     line    sub, value, tone, bar (0 to 1), buttons; with options (they may be a function) and set(value) the value is a choice
+     more    a line with rows and open: its details unfold
+     wide    buttons                               text   value, to read and select
+     gap
+   button   { id, label, tone, press(), disabled, pressed } */
+const ExpMenu = (() => {
+  const ICONS = Object.freeze({
+    gift: '<path d="M4 9h16v3H4zM5.5 12v8h13v-8M12 9v11M12 9C9 9 7.5 7.8 7.5 6.200S9.700 4 12 9c2.300-5 4.500-4.400 4.500-2.800S15 9 12 9Z"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3M13 5v4M7 10v4M13 15v4"/>',
+    pen: '<path d="M5 19l1-4L16.500 4.500l3 3L9 18l-4 1ZM14.500 6.500l3 3"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2.100 2.100M15.900 15.900 18 18M18 6l-2.100 2.100M8.100 15.900 6 18"/>',
+    shield: '<path d="M12 3.500 19 6v5.500c0 4.300-2.900 7.400-7 9-4.100-1.600-7-4.700-7-9V6l7-2.500Z"/>',
+    bag: '<path d="M5.500 8.500h13l-.800 11.500H6.300L5.500 8.500ZM9 8.500V7a3 3 0 0 1 6 0v1.500"/>',
+    feed: '<path d="M4.500 5h15v14h-15zM8 9h8M8 12h8M8 15h5"/>',
+    book: '<path d="M12 6.500C10 5 7.500 4.500 4 4.500v13c3.500 0 6 .500 8 2 2-1.500 4.500-2 8-2v-13c-3.500 0-6 .500-8 2Zm0 0v13"/>',
+    funnel: '<path d="M4 5h16l-6.200 7.500V19l-3.600-2v-4.500L4 5Z"/>',
+    notes: '<path d="M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h4"/>',
+    chat: '<path d="M5 5h14a1.500 1.500 0 0 1 1.500 1.500v8A1.500 1.500 0 0 1 19 16h-6.500L8.500 19.500V16H5a1.500 1.500 0 0 1-1.500-1.500v-8A1.500 1.500 0 0 1 5 5Z"/>',
+    unchat: '<path d="M7.500 5H19a1.500 1.500 0 0 1 1.500 1.500v8c0 .8-.6 1.400-1.300 1.500M15 16h-2.500L8.500 19.500V16H5a1.500 1.500 0 0 1-1.500-1.500v-8c0-.4.200-.8.400-1M4 3l16 17"/>',
+    heart: '<path d="M12 20C5 15.500 3.500 12 3.500 9A4.500 4.500 0 0 1 12 6.700 4.500 4.500 0 0 1 20.500 9c0 3-1.500 6.500-8.500 11Z" fill="currentColor" stroke="none"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  });
+  const MESSAGE_MS = 30000;
+  let pulls = 0;
+
+  // One of our own drawings, element by element: some pages allow scripts no markup.
+  function drawn(markup) {
+    const all = document.createDocumentFragment(), into = [all];
+    for (const [, end, tag, attributes, single, words] of markup.matchAll(/<(\/?)([\w-]+)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>|([^<]+)/g)) {
+      if (end) into.pop();
+      else if (!tag) { if (words.trim()) into.at(-1).append(words); }
+      else {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag); into.at(-1).append(node); if (!single) into.push(node);
+        for (const [, name, value] of attributes.matchAll(/([\w:-]+)="([^"]*)"/g)) if (name !== 'xmlns') node.setAttribute(name, value);
+      }
+    }
+    return all.firstElementChild;
+  }
+  const icon = name => drawn(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`);
+  // A cup pull like on an apothecary's chest: back plate, cup, and the shadow under its lip.
+  const pull = () => { const id = 'pull' + ++pulls; return drawn(`<svg class="pull" viewBox="0 0 32 14" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--r1)"/><stop offset=".22" stop-color="var(--r2)"/><stop offset=".48" stop-color="var(--r4)"/><stop offset=".6" stop-color="var(--r2)"/><stop offset="1" stop-color="var(--r5)"/></linearGradient></defs><path class="lip" d="M3.500 6.500h25c0 4.200-4.800 6.700-12.500 6.700S3.500 10.700 3.500 6.500Z"/><path class="cup" fill="url(#${id})" d="M2.500.8h27c.7 0 1.200.5 1.200 1.200v1.200c0 5-5.400 7.900-14.700 7.900S1.300 8.200 1.300 3.200V2C1.300 1.300 1.800.8 2.500.8Z"/><path class="glint" d="M4 2.300h24"/></svg>`); };
+  const el = (tag, className = '', ...children) => { const node = document.createElement(tag); if (className) node.className = className; if (tag === 'button') node.type = 'button'; node.append(...children); return node; };
+  // Every write is compared first: the menu is described again on each change, and most of it stays the same.
+  const text = (node, value) => { const next = String(value ?? ''); if (node.textContent !== next) node.textContent = next; };
+  const attribute = (node, name, value) => { if (value == null || value === false) { if (node.hasAttribute(name)) node.removeAttribute(name); } else if (node.getAttribute(name) !== String(value)) node.setAttribute(name, value); };
+  const hide = (node, hidden) => { if (node.hidden !== Boolean(hidden)) node.hidden = Boolean(hidden); };
+  const named = (node, id) => attribute(node, 'id', id || null);
+
+  // Keeps the children of a parent in step with a list of descriptions, reusing what is there.
+  function sync(parent, items, keyOf, build, update) {
+    const have = new Map([...parent.children].map(node => [node.expKey, node])), used = new Map();
+    let at = parent.firstElementChild;
+    for (const item of items) {
+      let key = keyOf(item); const count = used.get(key) || 0; used.set(key, count + 1); if (count) key += ' ' + count;
+      let node = have.get(key);
+      if (node) have.delete(key); else { node = build(item); node.expKey = key; }
+      node.expItem = item;
+      if (node === at) at = at.nextElementSibling; else parent.insertBefore(node, at);
+      update(node, item);
+    }
+    for (const node of have.values()) node.remove();
+  }
+
+  const syncButtons = (parent, buttons = []) => sync(parent, buttons.filter(Boolean), button => button.id || button.label, () => el('button', 'btn'), (node, button) => {
+    text(node, button.label); named(node, button.id); attribute(node, 'data-tone', button.tone); attribute(node, 'aria-pressed', button.pressed == null ? null : String(Boolean(button.pressed)));
+    attribute(node, 'aria-label', button.name); if (node.disabled !== Boolean(button.disabled)) node.disabled = Boolean(button.disabled);
+  });
+
+  // The words, value and progress a line and the summary of its details share.
+  const LINE = row => [el('span', 'words', el('span'), el('small')), row.options ? CHOICE() : el('em'), el('span', 'btns'), el('i', 'bar', el('i'))];
+  const CHOICE = () => el('label', 'pick', el('b'), el('select'));
+  function fill(select, list) {
+    const options = list.map(option => Array.isArray(option) ? option : [option, option]), listed = JSON.stringify(options);
+    if (select.expOptions !== listed) { select.replaceChildren(...options.map(([value, name]) => new Option(name, value))); select.expOptions = listed; }
+    return options;
+  }
+  function updateChoice(node, row, name) {
+    const [shown, select] = node.children, later = typeof row.options === 'function';
+    // A list given as a function is long: it is filled in when someone goes for it, and stays while they are at it.
+    const options = !later ? fill(select, row.options) : select.getRootNode().activeElement === select ? [] : fill(select, [row.value]);
+    if (select.value !== String(row.value)) select.value = row.value;
+    text(shown, options.find(([value]) => String(value) === String(row.value))?.[1] ?? row.value); attribute(select, 'aria-label', name); named(select, row.id);
+    if (select.disabled !== Boolean(row.disabled)) select.disabled = Boolean(row.disabled);
+  }
+  function updateLine(node, row) {
+    const [words, value, buttons, bar] = node.children;
+    text(words.firstChild, row.label); text(words.lastChild, row.sub); hide(words.lastChild, !row.sub);
+    if (row.options) updateChoice(value, row, row.name || row.label);
+    else { text(value, row.value); hide(value, row.value == null || row.value === ''); attribute(value, 'data-tone', row.tone); }
+    syncButtons(buttons, row.buttons); hide(buttons, !row.buttons?.length);
+    hide(bar, row.bar == null); if (row.bar != null) { const width = Math.round(Math.max(0, Math.min(1, row.bar)) * 1000) / 10 + '%'; if (bar.firstChild.style.width !== width) bar.firstChild.style.width = width; }
+  }
+
+  // What is being typed stays until it is done, or belongs to nobody any more: forget, or a row with another owner. Then the field shows
+  // what was saved.
+  const typed = (input, row) => { if (input.expOwner !== row.owner) { input.expOwner = row.owner; input.expTyping = false; } if (!input.expTyping && input.value !== String(row.value ?? '')) input.value = row.value ?? ''; };
+
+  const KINDS = {
+    gap: { build: () => el('div', 'gap'), update() {} },
+    switch: {
+      build: () => { const button = el('button', 'sw', el('i')); button.setAttribute('role', 'switch'); return el('div', 'row', el('span'), button); },
+      update(node, row) {
+        const [label, button] = node.children;
+        text(label, row.label); attribute(button, 'aria-label', row.label); attribute(button, 'aria-checked', String(Boolean(row.on))); named(button, row.id);
+        if (button.disabled !== Boolean(row.disabled)) button.disabled = Boolean(row.disabled);
+      },
+    },
+    pick: {
+      build: () => el('div', 'row', el('span'), CHOICE()),
+      update(node, row) { text(node.firstChild, row.label); updateChoice(node.lastChild, row, row.label); },
+    },
+    field: {
+      build: () => el('div', 'row', el('span'), el('input')),
+      update(node, row) {
+        const [label, input] = node.children;
+        text(label, row.label); attribute(input, 'aria-label', row.label); attribute(input, 'placeholder', row.placeholder); attribute(input, 'inputmode', row.number ? 'numeric' : null); attribute(input, 'class', row.number ? 'num' : null); named(input, row.id);
+        typed(input, row);
+      },
+    },
+    find: {
+      build: () => { const input = el('input'); input.type = 'search'; return el('div', 'row find', input); },
+      update(node, row) {
+        const input = node.firstChild;
+        attribute(input, 'aria-label', row.label || row.placeholder); attribute(input, 'placeholder', row.placeholder); named(input, row.id);
+        typed(input, row);
+      },
+    },
+    line: { build: row => el('div', 'row line', ...LINE(row)), update(node, row) { updateLine(node, row); if (!row.options) named(node, row.id); } },
+    wide: { build: () => el('div', 'row wide'), update(node, row) { syncButtons(node, row.buttons); } },
+    text: { build: () => { const node = el('pre', 'row text'); node.tabIndex = 0; return node; }, update(node, row) { text(node, row.value); named(node, row.id); } },
+    more: {
+      build: row => {
+        const summary = el('summary', 'row line', ...LINE({})), rows = el('div', 'rows'), node = el('details', 'more', summary, rows);
+        node.open = Boolean(row.open);
+        node.addEventListener('toggle', () => { drawMore(node); node.dispatchEvent(new CustomEvent('exp-menu-height', { bubbles: true })); });
+        return node;
+      },
+      update(node, row) { updateLine(node.firstChild, row); named(node, row.id); drawMore(node); },
+    },
+  };
+  const drawMore = node => { if (node.open) drawRows(node.lastChild, node.expItem.rows); };
+  const drawRows = (parent, rows) => sync(parent, (typeof rows === 'function' ? rows() : rows || []).filter(Boolean), row => row.kind + (row.options ? '? ' : ' ') + (row.id || row.label || row.placeholder || ''), row => KINDS[row.kind].build(row), (node, row) => KINDS[row.kind].update(node, row));
+
+  // options: { name, mark, describe(state), closed(), place(unit, state): true when it sits somewhere else now, onState(state), drawer, onDrawer(id), actions: [{ icon, label, press }] }
+  function create(options) {
+    const grip = el('button', 'grip'), mark = el('span', 'mark'), name = el('span'), sub = el('small'), ruler = el('i', 'ruler'), title = el('h2', '', name, sub, ruler), percent = el('b'), actions = el('span', 'acts');
+    const quick = el('button', 'quick', el('span')), head = el('header', 'head', grip, mark, title, el('span', 'swap', el('span', 'shut', quick, percent, pull()), actions));
+    const edge = el('i', 'bar edge', el('i')), minutes = el('span', 'min', el('b'), el('span')), state = el('em', 'state'), cardButtons = el('span', 'btns');
+    const fold = (name, child) => el('div', 'fold ' + name, el('div', '', child));
+    const card = fold('f-card', el('section', 'card', minutes, state, cardButtons)), slot = el('div', 'drawers'), drawers = el('div', 'drawers'), messages = fold('f-msg', slot), all = fold('f-menu', drawers);
+    const unit = el('article', 'unit', el('div', 'in', head, edge, el('div', 'scroll', card, messages, all)));
+    unit.setAttribute('aria-label', options.name); edge.setAttribute('role', 'progressbar'); edge.setAttribute('aria-label', 'Progress');
+    let opened = false, shown = null, openDrawer = options.drawer || null, message = null, timer = 0, left = 0, since = 0, measured = '';
+
+    mark.append(typeof options.mark === 'string' ? drawn(options.mark) : options.mark);
+    for (const action of [...(options.actions || []), { icon: 'close', label: 'Close Menu', press: () => close(true) }]) {
+      const button = el('button', '', icon(action.icon)); button.setAttribute('aria-label', action.label); button.expItem = action; actions.append(button);
+    }
+
+    const place = () => options.place?.(unit, unit.dataset.state);
+    const choose = id => { openDrawer = id; options.onDrawer?.(id); };
+    // How high all of it is once it has unfolded, whatever the window has room for.
+    const height = () => [[card, !card.hidden && /card|open/.test(unit.dataset.state)], [messages, unit.hasAttribute('data-msg')], [all, opened]].reduce((sum, [part, out]) => sum + (out ? part.firstElementChild.scrollHeight : 0), 3 + parseFloat(getComputedStyle(unit).getPropertyValue('--head')) + edge.offsetHeight);
+    const form = () => opened ? 'open' : options.closed?.() || 'tab';
+    function setState() {
+      const next = form(), changed = unit.dataset.state !== next;
+      if (changed) unit.dataset.state = next;
+      attribute(grip, 'aria-label', (opened ? 'Close ' : 'Open ') + options.name + ' Menu'); attribute(grip, 'aria-expanded', String(opened));
+      return changed;
+    }
+    // A name too long for one line gets two, except where the top is a single line. Measured only when something of it has changed.
+    function wrap() {
+      const now = [unit.dataset.state, name.textContent, percent.textContent, quick.hidden, unit.dataset.size, unit.style.getPropertyValue('--w')].join('|'); if (now === measured || !name.clientWidth) return; measured = now;
+      const wide = node => node.getBoundingClientRect().width, long = wide(ruler) > wide(name); if (long !== unit.hasAttribute('data-long')) { unit.toggleAttribute('data-long', long); place(); }
+    }
+    // The page has changed around it: another place, or another closed form.
+    const settle = () => { if (form() !== unit.dataset.state || place()) update(); else wrap(); };
+    function update() {
+      const changed = setState(); shown = options.describe(unit.dataset.state);
+      text(name, shown.title || options.name); text(ruler, name.textContent); text(sub, shown.sub); hide(sub, !shown.sub);
+      const share = shown.percent == null ? null : Math.max(0, Math.min(100, shown.percent));
+      text(percent, share == null ? '' : Math.floor(share) + '%'); hide(edge, share == null); if (share != null && edge.firstChild.style.width !== share + '%') edge.firstChild.style.width = share + '%';
+      attribute(edge, 'aria-valuenow', share == null ? null : Math.floor(share));
+      hide(quick, !shown.quick); if (shown.quick) { quick.expItem = shown.quick; if (quick.expIcon !== shown.quick.icon) { quick.expIcon = shown.quick.icon; quick.replaceChildren(icon(quick.expIcon)); } attribute(quick, 'aria-label', shown.quick.label); }
+      hide(card, !shown.card);
+      if (shown.card) { text(minutes.firstChild, shown.card.big); text(minutes.lastChild, shown.card.small); hide(minutes, !shown.card.big && !shown.card.small); text(state, shown.card.state); attribute(state, 'data-tone', shown.card.tone); syncButtons(cardButtons, shown.card.buttons); }
+      openDrawer ??= shown.drawers[0]?.id;
+      sync(drawers, shown.drawers, drawer => drawer.id, drawer => {
+        const front = el('button', 'front', icon(drawer.icon), el('span'), el('em'), pull());
+        const node = el('section', 'drawer', front, el('div', 'body')); node.dataset.drawer = drawer.id; return node;
+      }, (node, drawer) => {
+        const [front, body] = node.children, on = drawer.id === openDrawer && message?.kind !== 'changelog';
+        text(front.children[1], drawer.name); text(front.children[2], drawer.live); attribute(front, 'aria-expanded', String(on)); attribute(node, 'data-open', on ? '' : null); node.style.setProperty('--i', [...drawers.children].indexOf(node));
+        if (opened && on) drawRows(body, drawer.rows);
+      });
+      place(); wrap(); if (changed) options.onState?.(unit.dataset.state);
+    }
+
+    function open(drawer) { if (drawer) choose(drawer); if (opened && !drawer) return; opened = true; update(); }
+    function close(focus = false) {
+      if (!opened) return; opened = false; if (message?.kind === 'changelog') dismiss(); update();
+      if (focus) grip.focus({ preventScroll: true });
+    }
+
+    // A message is a drawer that is pulled out: { kind, title, version, notes, buttons, stay }. Unless it stays it goes
+    // after 30 seconds, and the time stands still while the pointer or the focus is on it.
+    const run = () => { clearTimeout(timer); since = performance.now(); timer = setTimeout(dismiss, left); attribute(slot, 'data-held', null); };
+    const hold = () => { if (!timer) return; clearTimeout(timer); timer = 0; left -= performance.now() - since; attribute(slot, 'data-held', ''); };
+    function say(next) {
+      const node = el('section', 'drawer msg'), heading = el('span'), shut = el('button', 'x', icon('close')), list = el('ul', '', ...(next.notes || []).map(note => el('li', '', note))), buttons = el('div', 'btns end');
+      message = next; clearTimeout(timer); timer = 0; heading.textContent = next.title; shut.setAttribute('aria-label', 'Close Message'); syncButtons(buttons, next.buttons);
+      const front = el('div', 'front', icon('notes'), heading, el('em', '', next.version || ''), shut); front.setAttribute('role', 'heading'); front.setAttribute('aria-level', '3');
+      node.setAttribute('data-open', ''); node.setAttribute('role', 'status'); node.append(front, el('div', 'body', list, buttons)); if (!next.stay) node.append(el('i', 'time'));
+      slot.replaceChildren(node); attribute(unit, 'data-msg', next.kind || 'note'); if (!next.stay) { left = next.ms || MESSAGE_MS; node.style.setProperty('--left', left + 'ms'); run(); } update();
+    }
+    // The focus was in the message: it stays in the menu.
+    function dismiss() {
+      if (!message) return; const old = message, focused = slot.contains(unit.getRootNode().activeElement); message = null; clearTimeout(timer); timer = 0; attribute(unit, 'data-msg', null);
+      update(); if (focused) grip.focus({ preventScroll: true }); old.closed?.();
+    }
+
+    // Only a person changes something here. A page can reach the menu and press its buttons as well: that counts for nothing.
+    unit.addEventListener('click', event => {
+      if (!event.isTrusted) return;
+      const button = event.target.closest('button'), more = event.target.closest('summary')?.parentElement;
+      // What unfolds is there from its first moment on.
+      if (!button && more && !more.open) drawRows(more.lastChild, more.expItem.rows);
+      if (!button || button.disabled) return;
+      if (button === grip) return opened ? close(true) : open();
+      if (button.classList.contains('front')) { const id = button.parentElement.expItem.id; if (message?.kind === 'changelog') { choose(id); dismiss(); } else { choose(openDrawer === id ? '' : id); update(); } return; }
+      if (button.classList.contains('x')) return dismiss();
+      if (button.classList.contains('sw')) { const row = button.parentElement.expItem; row.set(!row.on); return update(); }
+      const item = button.expItem; if (item?.press) { event.preventDefault(); item.press(event); update(); }
+    });
+    unit.addEventListener('change', event => {
+      const control = event.target, row = control.closest('.row')?.expItem; control.expTyping = false; if (!event.isTrusted || !row?.set || row.kind === 'find') return;
+      row.set(control.value, event); update();
+      // A row that took another place has lost the focus on the way.
+      if (control.isConnected && control.getRootNode().activeElement !== control) control.focus({ preventScroll: true });
+    });
+    for (const type of ['pointerdown', 'focusin']) unit.addEventListener(type, event => {
+      const select = event.target.matches?.('select') ? event.target : event.target.closest?.('.pick')?.lastChild, row = select?.closest('.row')?.expItem;
+      if (typeof row?.options !== 'function') return; const value = select.value; fill(select, row.options()); select.value = value;
+    }, true);
+    unit.addEventListener('input', event => { const row = event.target.closest('.row')?.expItem; event.target.expTyping = true; if (row?.kind === 'find') { row.set(event.target.value); update(); } });
+    unit.addEventListener('focusout', event => { event.target.expTyping = false; });
+    unit.addEventListener('exp-menu-height', place);
+    // The icon grows and shrinks with the form, and the room beside it with the icon.
+    head.addEventListener('transitionend', event => { if (event.target === head || event.target === mark) { measured = ''; wrap(); } });
+    slot.addEventListener('pointerenter', hold); slot.addEventListener('focusin', hold);
+    for (const type of ['pointerleave', 'focusout']) slot.addEventListener(type, event => { if (message && !message.stay && !timer && !slot.contains(event.relatedTarget)) run(); });
+    // Escape takes the last thing that opened: the message, then the menu.
+    unit.addEventListener('keydown', event => { if (event.key !== 'Escape' || !message && !opened) return; event.preventDefault(); event.stopPropagation(); if (message) dismiss(); else close(true); });
+
+    // What is being typed was somebody else's.
+    function forget() { for (const input of unit.querySelectorAll('input')) input.expTyping = false; update(); }
+    return Object.freeze({ element: unit, update, forget, settle, open, close, toggle: () => { if (opened) return close(true); open(); grip.focus({ preventScroll: true }); }, say, dismiss, height, get hasCard() { return !card.hidden; }, get isOpen() { return opened; }, get message() { return message; }, focus: () => grip.focus({ preventScroll: true }) });
+  }
+  // The build puts menu.css here.
+  const css = "/* The look \"Metal\": rim, pulls, switches and progress are cut from the product icon's own metal (ramp r1 to r6), the\n   rest is neutral. Everything a product draws in its menu is one of the parts below; none needs a rule of its own. */\n/* The element it hangs on, out of reach of the page's own styles. */\n:host { all: initial !important; position: fixed !important; top: 0 !important; left: 0 !important; right: auto !important; bottom: auto !important; display: block !important; width: 0 !important; height: 0 !important; min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; z-index: 2147483647 !important; isolation: isolate !important; transform: none !important; filter: none !important; clip: auto !important; clip-path: none !important; contain: none !important; content-visibility: visible !important; mix-blend-mode: normal !important; }\n.unit { --e: cubic-bezier(.2,.8,.2,1); --t: .24s; --head: 50px; --row: 34px; --font: 13px; --small: 12px; all: initial; position: fixed; z-index: 1; box-sizing: border-box; display: flex; flex-direction: column; width: var(--w, 340px); max-width: calc(100vw - 16px); max-height: var(--room, calc(100vh - 16px)); padding: 1.5px; border-radius: 14px; color: var(--text); color-scheme: var(--mode); background: linear-gradient(135deg, var(--r1), var(--r2) 9%, var(--r3) 24%, var(--r5) 44%, var(--r2) 58%, var(--r4) 78%, var(--r5)); box-shadow: 0 22px 48px -12px #000a, 0 4px 12px #0005; font: 400 var(--font)/1.35 \"Segoe UI\", system-ui, -apple-system, sans-serif; text-align: left; -webkit-font-smoothing: antialiased; pointer-events: auto; transition: border-radius var(--t) var(--e); }\n/* It glides when its form changes. While it follows the page or a finger it doesn't. */\n.unit[data-moves] { transition: width var(--t) var(--e), right var(--t) var(--e), top var(--t) var(--e), border-radius var(--t) var(--e); }\n.unit[data-size=standard] { --row: 38px; --font: 14px; --small: 13px; }\n.unit[data-size=mini] { --row: 30px; --font: 12px; --small: 11px; }\n.unit * { box-sizing: border-box; }\n.unit [hidden] { display: none !important; }\n.unit { --r1: #ffe3c9; --r2: #ffc285; --r3: #f89167; --r4: #f05442; --r5: #a31b45; --r6: #741236; --deep: #a31b45; }\n.unit[data-product=dropper] { --r1: #f2d9ff; --r2: #e0afff; --r3: #c97bff; --r4: #8b35d6; --r5: #60219d; --r6: #3d116e; --deep: #6420a8; }\n.unit[data-product=ward] { --r1: #f0ffd9; --r2: #caf899; --r3: #9bf04b; --r4: #2db85c; --r5: #1a8045; --r6: #0b5233; --deep: #0f6636; }\n.unit[data-product=thread] { --r1: #ffebd2; --r2: #ffcc8e; --r3: #ff9e3d; --r4: #d94826; --r5: #942d1e; --r6: #571a12; --deep: #a1321c; }\n.unit { --mode: dark; --bg: #141416; --panel: #1d1d20; --inset: #0e0e10; --text: #ececee; --muted: #a8a8ae; --hair: #ffffff12; --edge: #ffffff24; --good: #5fd38d; --bad: #ff8f8f; --warn: #f0c25a; --ink: var(--r3); --tint: var(--r6); --tint-top: 62%; --tint-low: 26%; --lit: #ffffff1c; }\n.unit[data-mode=light] { --mode: light; --bg: #dcdad7; --panel: #ebe9e6; --inset: #d3d0cc; --text: #1c1a19; --muted: #57524d; --hair: #0000001a; --edge: #00000038; --good: #0f6437; --bad: #a3202b; --warn: #7a5200; --ink: var(--deep); --tint: var(--r2); --tint-top: 60%; --tint-low: 24%; --lit: #fffc; box-shadow: 0 18px 34px -14px #0006, 0 3px 8px #0002; }\n\n.unit button, .unit input, .unit select { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; }\n.unit button { cursor: pointer; }\n.unit button:disabled, .unit select:disabled { cursor: default; opacity: .5; }\n.unit svg { display: block; flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }\n.unit em { font-style: normal; color: var(--muted); }\n.unit [data-tone=good] { color: var(--good); }\n.unit [data-tone=bad], .unit .btn[data-tone=danger] { color: var(--bad); }\n.unit [data-tone=warn] { color: var(--warn); }\n.unit[data-marks] em[data-tone=good]::before { content: \"✓ \"; }\n.unit[data-marks] em:is([data-tone=bad], [data-tone=warn])::before { content: \"! \"; }\n.unit :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }\n.in { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 12.5px; background: linear-gradient(180deg, color-mix(in oklab, var(--tint) var(--tint-top), var(--bg)), color-mix(in oklab, var(--tint) var(--tint-low), var(--bg)) 52px, var(--bg) 150px); }\n\n/* The top: the icon, the name with the buttons beside it, and a line that runs on under both. Closed, all of it opens the menu; the pull on the right says so. */\n.head { position: relative; flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; align-content: center; align-items: center; width: calc(var(--w, 340px) - 3px); height: var(--head); padding: 0 6px 0 12px; transition: height var(--t) var(--e), padding var(--t) var(--e); }\n.head > :not(.grip) { position: relative; pointer-events: none; }\n.grip { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 12px; background: none; }\n.unit .grip:focus-visible { outline-offset: -3px; }\n.mark { grid-row: 1 / 3; margin-block: -20px; width: 34px; height: 34px; transition: width var(--t) var(--e), height var(--t) var(--e); }\n.unit .mark > * { display: block; width: 100%; height: 100%; }\n.head h2 { display: contents; font-size: calc(var(--font) + 1.5px); font-weight: 650; line-height: 1.25; }\n.head h2 > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.head h2 > .ruler { position: absolute; visibility: hidden; font-style: normal; }\n/* A name too long for one line gets two, except where the top is a single line. */\n.unit[data-long]:not([data-state=line], [data-state=tab]) { --head: 69px; }\n.unit[data-long]:not([data-state=line], [data-state=tab]) h2 > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }\n.head h2 > small { grid-area: 2 / 2 / auto / 4; margin-top: 1px; font-size: calc(var(--small) + .5px); font-weight: 400; color: var(--muted); }\n.swap { grid-area: 1 / 3; display: grid; justify-items: end; align-items: center; margin-block: -22px; }\n.swap > * { grid-area: 1/1; transition: opacity .16s, visibility 0s; }\n.shut { display: flex; align-items: center; gap: 10px; padding-right: 8px; }\n.shut b { font-size: calc(var(--font) + 3px); font-weight: 650; font-variant-numeric: tabular-nums; }\n.acts { display: flex; justify-content: end; }\n.unit .quick { position: relative; display: grid; place-items: center; width: 32px; height: 34px; margin: 0 -4px; padding: 0; border: 0; border-radius: 6px; background: none; opacity: .75; pointer-events: auto; }\n.quick:hover { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); }\n.acts button { position: relative; display: grid; place-items: center; width: 32px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: none; opacity: .75; pointer-events: auto; }\n.acts button:hover { opacity: 1; background: color-mix(in srgb, var(--text) 10%, transparent); }\n.unit:not([data-state=open]) .acts, .unit[data-state=open] .shut { opacity: 0; visibility: hidden; }\n.pull { width: 32px !important; height: 14px !important; stroke: none !important; }\n.pull .lip { fill: #000; opacity: .55; }\n.pull .glint { stroke: #fff; stroke-opacity: .75; stroke-width: 1; }\n.unit[data-mode=light] .pull .lip { opacity: .28; }\n\n.bar { display: block; height: 5px; border-radius: 2.5px; overflow: hidden; background: var(--inset); box-shadow: inset 0 1px 2px #0007; }\n.bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(180deg, #fff6, #fff0 50%, #0003), linear-gradient(90deg, var(--r5), var(--r4) 35%, var(--r3) 85%, var(--r1)); }\n.edge { flex: none; border-radius: 0; }\n.edge > i { border-radius: 0 2.5px 2.5px 0; }\n\n/* What unfolds: the card's details, a message, the drawers. */\n.fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--t) var(--e), visibility 0s var(--t); }\n.fold > div { min-height: 0; overflow: hidden; }\n.unit:is([data-state=card], [data-state=open]) .f-card, .unit[data-msg] .f-msg, .unit[data-state=open] .f-menu { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--t) var(--e), visibility 0s; }\n/* Everything below the top scrolls together, so a low window still reaches all of it. It has its full width at once:\n   while the menu widens nothing wraps anew, and its height is known from the start. */\n.scroll { width: calc(var(--w, 340px) - 3px); min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }\n.card { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; padding: 10px 12px 11px; }\n.min { font-variant-numeric: tabular-nums; color: var(--muted); }\n.min b { margin-right: 4px; font-size: calc(var(--font) + 6px); font-weight: 650; color: var(--text); }\n.state { margin-right: auto; font-weight: 600; }\n.unit .state:not([data-tone]) { color: var(--ink); }\n\n.drawers { display: flex; flex-direction: column; gap: 6px; padding: 8px; }\n.unit[data-msg] .f-menu .drawers { padding-top: 0; }\n.f-menu .drawer { opacity: 0; transform: translateY(-10px); transition: opacity .14s, transform .14s; }\n.unit[data-state=open] .f-menu .drawer { opacity: 1; transform: none; transition: opacity .12s calc(var(--i) * 24ms), transform var(--t) calc(var(--i) * 24ms) var(--e); }\n.front { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: calc(var(--row) + 8px); padding: 0 12px; border: 0; border-radius: 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--text) 5%, var(--panel)), var(--panel) 60%, color-mix(in srgb, #000 12%, var(--panel))); box-shadow: inset 0 1px 0 var(--lit), inset 0 0 0 1px var(--hair), 0 1px 2px #0006; text-align: left; font-size: calc(var(--font) + .5px) !important; font-weight: 600 !important; }\n.unit[data-mode=light] .front { box-shadow: inset 0 1px 0 var(--lit), inset 0 0 0 1px #0000001f, 0 1px 2px #0002; }\nbutton.front:hover { background: color-mix(in srgb, var(--text) 8%, var(--panel)); }\n.front > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.front em { font-size: var(--font); font-weight: 400; }\n.front > svg:first-child { color: var(--ink); }\n[data-open] > .front, [data-open] > button.front:hover { border-radius: 8px 8px 0 0; background: linear-gradient(180deg, color-mix(in oklab, var(--r4) 46%, var(--panel)), color-mix(in oklab, var(--r5) 46%, var(--panel))); }\n.unit[data-mode=light] [data-open] > .front { background: linear-gradient(180deg, color-mix(in oklab, var(--r3) 42%, var(--panel)), color-mix(in oklab, var(--r4) 30%, var(--panel))); }\n[data-open] > .front > svg:first-child { color: var(--r2); }\n.unit[data-mode=light] [data-open] > .front > svg:first-child { color: var(--deep); }\n[data-open] > .front em { color: inherit; opacity: .85; }\n[data-open] > .front .cup { fill: var(--r1); }\n[data-open] > .front .pull { transform: translateY(1px); }\n.body { padding: 6px 12px 8px; border-radius: 0 0 8px 8px; background: var(--inset); box-shadow: inset 0 7px 9px -7px #000a, inset 0 0 0 1px var(--hair); }\n.unit[data-mode=light] .body { box-shadow: inset 0 7px 9px -7px #0004, inset 0 0 0 1px #00000014; }\n.drawer:not([data-open]) > .body { display: none; }\n\n/* Rows. */\n.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: var(--row); padding: 3px 0; border-bottom: 1px solid var(--hair); }\n.row > span:first-child { min-width: 0; overflow-wrap: anywhere; }\n.row:last-child, .row:has(+ .gap), .more:last-child:not([open]) > .row { border-bottom: 0; }\n.gap { height: 10px; }\n.btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }\n.btn { min-height: calc(var(--row) - 8px); padding: 0 11px; border: 1px solid var(--edge); border-radius: 6px; background: color-mix(in srgb, var(--text) 6%, transparent); white-space: nowrap; }\n.btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 13%, transparent); }\n.btn[aria-pressed=true] { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 22%, transparent); }\n.btn[data-tone=danger] { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }\n.btn[data-tone=main] { border-color: transparent; font-weight: 600; color: var(--r6); background: linear-gradient(180deg, var(--r2), var(--r3)); }\n.unit[data-mode=light] .btn[data-tone=main] { color: #fff; background: var(--deep); }\n.text { display: block; max-height: 240px; margin: 4px 0; padding: 8px; border: 1px solid var(--hair); border-radius: 6px; overflow: auto; font: var(--small)/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }\n.wide { flex-wrap: wrap; gap: 6px; border: 0; }\n.wide .btn { flex: 1; min-height: calc(var(--row) - 5px); }\n.line { flex-wrap: wrap; gap: 5px 10px; }\n/* Where a name would get less than this, the buttons go below it. */\n.line .words { flex: 1 1 8em; }\n.line .btns { margin-left: auto; }\n.line small { display: block; font-size: var(--small); color: var(--muted); }\n.line em { text-align: right; font-variant-numeric: tabular-nums; }\n.line .bar { order: 1; flex: 0 0 100%; margin-bottom: 4px; }\n.pick { position: relative; display: flex; align-items: center; gap: 7px; min-width: 0; cursor: pointer; }\n.pick b { font-weight: 400; text-align: right; }\n.pick::after, summary::after { content: \"\"; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: .8; }\n.pick select { position: absolute; inset: -6px 0; width: 100%; opacity: 0; cursor: pointer; }\n.pick:has(select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }\n.pick:has(select:disabled) { opacity: .5; }\n.unit input { width: 55%; min-width: 0; height: calc(var(--row) - 8px); padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--inset); }\n.unit input:placeholder-shown { text-overflow: ellipsis; }\n.unit input.num { width: 64px; text-align: right; }\n.unit input::placeholder { color: var(--muted); opacity: 1; }\n.find { border: 0; }\n.find input { width: 100%; height: calc(var(--row) - 4px); }\n.sw { flex: none; position: relative; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--text) 20%, transparent); }\n.sw i { position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; border-radius: 3.5px; background: var(--text); transition: transform .16s var(--e); }\n.sw[aria-checked=true] { background: linear-gradient(180deg, #fff4, #fff0 50%, #0002), linear-gradient(90deg, var(--r4), var(--r3)); }\n.sw[aria-checked=true] i { transform: translateX(16px); background: linear-gradient(90deg, #fff 0 50%, var(--r1) 50%); box-shadow: 0 0 0 1px var(--r5), 0 1px 2px #0006; }\n.unit[data-mode=light] .sw[aria-checked=true] { background: linear-gradient(180deg, #fff3, #fff0 50%, #0002), linear-gradient(90deg, var(--r5), var(--r4)); }\n/* A finger gets more than is drawn, but never what belongs to the neighbour. */\n.sw::before { content: \"\"; position: absolute; inset: -6px; }\n.acts button::before, .quick::before { content: \"\"; position: absolute; inset: -6px 0; }\nsummary { position: relative; list-style: none; cursor: pointer; }\nsummary::-webkit-details-marker { display: none; }\nsummary::after { margin: 0 3px; transform: rotate(-45deg); transition: transform .16s; }\ndetails[open] > summary::after { transform: rotate(45deg); }\n/* A row with buttons has no room for the arrow at its end: it stands before the name. */\nsummary:has(> .btns:not([hidden]))::after { position: absolute; left: -17px; top: calc(50% - 4px); }\n.rows { padding-left: 14px; }\n\n/* A message is a drawer that is pulled out; the line at its foot is the time it has left. */\n.msg { position: relative; }\n.msg .front { cursor: default; }\n.x { position: relative; display: grid; place-items: center; width: 30px; height: 30px; margin-right: -6px; padding: 0; border: 0; border-radius: 6px; background: none; opacity: .8; }\n.x:hover { opacity: 1; background: #8883; }\n.msg ul { margin: 4px 0 10px; padding: 0; list-style: none; line-height: 1.45; }\n.msg li { position: relative; padding: 3px 0 3px 15px; }\n.msg li::before { content: \"\"; position: absolute; left: 1px; top: 10px; width: 6px; height: 6px; border-radius: 2px; background: var(--ink); }\n.end { padding-bottom: 4px; }\n/* In a low window the notes scroll, and the buttons under them stay in view. */\n@media (max-height: 420px) { .msg ul { max-height: max(3em, calc(var(--room, 100vh) - 160px)); overflow: hidden auto; } }\n.time { position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 1px; background: var(--ink); transform-origin: left; animation: time var(--left) linear forwards; }\n[data-held] .time { animation-play-state: paused; }\n@keyframes time { to { transform: scaleX(0); } }\n\n/* A low, wide window: the top stays where it is and the drawers unfold beside it, over the window's whole height. */\n.unit[data-low][data-state=open] { width: calc(var(--w, 340px) * 2); height: var(--room); }\n.unit[data-low][data-state=open] .in { flex: 1; display: grid; grid-template: \"menu head\" auto \"menu edge\" auto \"menu card\" auto \"menu msg\" minmax(0, 1fr) / minmax(0, 1fr) var(--w, 340px); }\n.unit[data-low][data-state=open] .scroll { display: contents; }\n.unit[data-low][data-state=open] .head { grid-area: head; justify-self: end; }\n.unit[data-low][data-state=open] .edge { grid-area: edge; }\n.unit[data-low][data-state=open] .f-card { grid-area: card; }\n.unit[data-low][data-state=open] .f-msg { grid-area: msg; overflow: hidden auto; }\n.unit[data-low][data-state=open] .f-menu { grid-area: menu; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; border-right: 1px solid var(--hair); }\n.unit[data-low][data-state=open] .f-menu > div { overflow: visible; }\n\n/* The left edge of the open menu can be pulled. */\n.side { position: absolute; inset: 0 auto 0 0; width: 7px; cursor: ew-resize; touch-action: none; }\n.side::after { content: \"\"; position: absolute; inset: 14px auto 14px 2px; width: 3px; border-radius: 1.5px; }\n.side:hover::after, .side:focus-visible::after { background: var(--ink); }\n.unit .side:focus-visible { outline: none; }\n\n/* For fingers everything is larger. A field with smaller letters than 16px makes an iPad zoom into the page. */\n@media (pointer: coarse) {\n  .unit { --row: 42px; }\n  .unit[data-size=standard] { --row: 46px; }\n  .unit[data-size=mini] { --row: 38px; }\n  .unit :is(input, select) { font-size: 16px; }\n  .unit input.num { width: 76px; }\n  .unit .quick, .acts button { width: 38px; }\n  .acts button::before, .quick::before { inset: 0 0 -12px; }\n  .x { width: 40px; height: 40px; }\n  .sw { width: 46px; height: 28px; }\n  .sw i { width: 20px; height: 20px; }\n  .sw[aria-checked=true] i { transform: translateX(18px); }\n  .side { width: 12px; }\n}\n\n/* A tab on the window's edge that widens into the top of the menu. */\n.unit[data-state=tab]:not([data-msg]) { width: 34px; padding-right: 0; border-radius: 12px 0 0 12px; }\n.unit[data-state=tab]:not([data-msg]) .in { border-radius: 10.5px 0 0 10.5px; }\n.unit[data-state=tab]:not([data-msg]) { --head: 41px; }\n.unit[data-state=tab]:not([data-msg]) .head { padding-left: 3px; }\n.unit[data-state=tab]:not([data-msg]) .mark { width: 27px; height: 27px; }\n.unit[data-state=tab]:not([data-msg]) :is(h2, .swap, .edge) { visibility: hidden; }\n/* A finger moves the closed menu, not the page under it. */\n.unit:not([data-state=open]) .grip { touch-action: none; }\n.unit[data-state=none]:not([data-msg]) { display: none; }\n/* The top alone, as high with progress as without. */\n.unit[data-state=line] { --head: 36px; }\n.unit[data-state=line]:has(> .in > .edge[hidden]) { --head: 41px; }\n.unit[data-state=line] .mark { width: 28px; height: 28px; }\n.unit[data-state=line] .shut b { font-size: calc(var(--font) + 2px); }\n.unit[data-state=line] .acts { width: 0; }\n.unit[data-state=line] .shut .pull { translate: 0 2px; }\n.unit[data-state=line] .quick { height: 20px; }\n.unit[data-state=line] .quick::before { inset: 0 0 -16px; }\n/* One of the site's own menus is open over it. */\n.unit[inert] { opacity: 0; }\n\n/* Nothing moves: what would unfold is there at once, and a message goes without showing the time it has left. */\n.unit[data-still], .unit[data-still] * { transition: none !important; }\n.unit[data-still] .time { display: none; }\n@media (prefers-reduced-motion: reduce) { .unit, .unit * { transition: none !important; } .time { display: none; } }\n@media (forced-colors: active) { .unit, .front, .body, .sw, .btn { border: 1px solid; } .sw[aria-checked=true] { background: Highlight; } .bar > i { background: Highlight; } }";
+  return Object.freeze({ create, drawn, icon, ICONS, css });
+})();
+
+/* New versions: asks GitHub for the newest release, remembers which news were shown and which version ran last.
+   Everything is in the script manager. The request goes without cookies and says nothing about the person. */
+const ExpUpdates = (() => {
+  const EVERY = 12 * 60 * 60 * 1000, LEASE = 30 * 1000, SHOWN = 20, VERSION = /^\d+\.\d+\.\d+$/;
+  // Whether version a came after version b.
+  function later(a, b) {
+    const [one, other] = [a, b].map(version => String(version).split('.').map(Number)), at = one.findIndex((part, index) => part !== other[index]);
+    return at >= 0 && one[at] > other[at];
+  }
+  // The first section of a release's text: its bullets, and whether the heading says "(quiet)".
+  function details(body, version) {
+    const [heading = '', ...lines] = (String(body || '').split(/^## +/m)[1] || '').split(/\r?\n/);
+    const notes = lines.map(line => line.match(/^\s*[-*]\s+(.+)/)?.[1].replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*_]/g, '').trim().slice(0, 220)).filter(Boolean).slice(0, 4);
+    return { details: notes, quiet: heading.replace(/^v/, '').startsWith(version) && /\(quiet\)\s*$/.test(heading) };
+  }
+  function create({ id, version, repository, enabled, keep }) {
+    const { read, set: write } = keep;
+    const cache = `exp:v3:${id}:update-cache`, shown = `exp:v3:${id}:notices-shown`, ran = `exp:v3:${id}:installed-version`;
+    const page = `https://github.com/${repository}/releases`, result = (state, name) => ({ state: name, latest: state.latest || '', details: state.details || [], quiet: Boolean(state.quiet), available: Boolean(state.latest && later(state.latest, version)), installUrl: `${page}/latest/download/${id}.user.js` });
+    const request = () => new Promise((resolve, reject) => GM_xmlhttpRequest({ method: 'GET', url: `https://api.github.com/repos/${repository}/releases/latest`, anonymous: true, timeout: 10000, headers: { Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' },
+      onload: answer => answer.status === 200 ? resolve(answer.responseText) : reject(Error('HTTP ' + answer.status)), onerror: () => reject(Error('Network')), ontimeout: () => reject(Error('Timeout')) }));
+    async function check(force = false) {
+      if (!enabled() && !force) return result({}, 'disabled');
+      // The first check of a version starts afresh: what the last one knew was about an older script.
+      let state = read(cache, {}); if (state.for !== version) state = { for: version };
+      const now = Date.now();
+      if (!force && state.busy > now) return result(state, 'checking');
+      if (!force && now - (state.at || 0) < EVERY) return result(state, 'known');
+      write(cache, { ...state, at: now, busy: now + LEASE });
+      try {
+        const answer = JSON.parse(await request()), latest = String(answer.tag_name || '').replace(/^v/, ''); if (!VERSION.test(latest)) throw Error('Version');
+        state = { for: version, at: Date.now(), latest, ...details(answer.body, latest) }; write(cache, state); return result(state, 'checked');
+      } catch { write(cache, { ...state, at: now, busy: 0 }); return result(state, 'failed'); }
+    }
+    // True the first time a piece of news is claimed, in whichever tab.
+    function claim(news) { const list = read(shown, []), had = Array.isArray(list) ? list : []; if (had.includes(news)) return false; write(shown, [...had, news].slice(-SHOWN)); return true; }
+    // The version that ran here before this one, once; '' when nothing changed or another tab has said it.
+    function installed() { const before = String(read(ran, '') || ''); if (before === version) return ''; write(ran, version); return before && claim('updated:' + version) ? before : ''; }
+    return Object.freeze({ check, claim, installed });
+  }
+  return Object.freeze({ create, details, later });
+})();
+
+/* What a person can hand over when something is wrong: a long report for Diagnostics and a short one for GitHub. Both
+   stay on this device until they are pasted somewhere. Page text, forms and addresses are left out. */
+const ExpReport = (() => {
+  const LIMIT = 100, entries = [], hooks = [], startedAt = new Date().toISOString();
   let omitted = 0, recording = false, active = true;
   // The names pages give to sign-in data: inside a text, as the key of a value, or beside a value they log.
   const HEADERS = 'authorization|cookie', SIGN_IN = 'token|passw|passphrase|secret|credential|csrf|session[-_]?id(?!ent)|api[-_]?key';
@@ -665,6 +921,8 @@ const ExtraPotionsDiagnostics = (() => {
       if (entries.length > LIMIT) { entries.shift(); omitted += 1; }
     } catch {} finally { recording = false; }
   }
+  // Something in the product itself went wrong and was caught.
+  const failed = (error, where) => record('error', 'product-error', [error instanceof Error ? error : Error(String(error)), { where, code: error?.code }]);
   for (const level of ['debug', 'log', 'info', 'warn', 'error']) {
     try {
       const original = console[level];
@@ -678,12 +936,7 @@ const ExtraPotionsDiagnostics = (() => {
     const element = target?.tagName || 'unknown';
     const root = target?.getRootNode?.();
     const host = root?.host || null;
-    const productId = host?.dataset?.productId || host?.dataset?.expDiagnosticsProduct || null;
-    const owned = Boolean(
-      productId ||
-      host?.dataset?.expOwned === '1' ||
-      target?.dataset?.expOwned === '1'
-    );
+    const owned = host?.dataset?.expOwned === '1' || target?.dataset?.expOwned === '1';
     let assetHost = null;
     try {
       const raw = target?.currentSrc || target?.src || target?.href || '';
@@ -691,7 +944,7 @@ const ExtraPotionsDiagnostics = (() => {
     } catch {}
     return {
       element,
-      owner: owned ? (productId || 'extrapotions') : 'page',
+      owner: owned ? 'extrapotions' : 'page',
       assetHost,
     };
   }
@@ -703,52 +956,6 @@ const ExtraPotionsDiagnostics = (() => {
   addEventListener('error', onError, true);
   addEventListener('unhandledrejection', onRejection);
 
-  function registerProduct(id, version, host) {
-    id = String(id).toLowerCase();
-    if (!supportedProducts.includes(id)) return null;
-    let marker = registrations.get(id);
-    if (!marker) {
-      marker = document.createElement('meta');
-      marker.dataset.expOwned = '1';
-      marker.dataset.expDiagnosticsProduct = id;
-      marker.dataset.expProductVersion = String(version || 'unknown').slice(0, 40);
-      marker.dataset.expCoordinationProtocol = protocol;
-      marker.dataset.expDiagnosticsInstance = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
-      registrations.set(id, marker);
-    }
-    if (!marker.isConnected) (document.head || document.documentElement)?.append(marker);
-    if (host) host.dataset.expDiagnosticsInstance = marker.dataset.expDiagnosticsInstance;
-    return marker;
-  }
-  addEventListener('DOMContentLoaded', () => { for (const marker of registrations.values()) if (!marker.isConnected) (document.head || document.documentElement)?.append(marker); }, { once: true });
-  function compatibility() {
-    const markers = [...document.querySelectorAll('meta[data-exp-diagnostics-product]')];
-    const hosts = [...document.querySelectorAll('[data-exp-product-launcher="1"][data-product-id]')];
-    const conflicts = [];
-    const products = supportedProducts.map(id => {
-      const records = markers.filter(n => n.dataset.expDiagnosticsProduct === id);
-      const launchers = hosts.filter(n => n.dataset.productId === id);
-      const versions = [...new Set(records.map(n => redact(n.dataset.expProductVersion || 'unknown')))];
-      const protocols = [...new Set(records.map(n => redact(n.dataset.expCoordinationProtocol || 'unknown')))];
-      if (records.length > 1 || launchers.length > 1) conflicts.push({ type: 'duplicate-product', products: [id], instances: Math.max(records.length, launchers.length) });
-      if (protocols.some(p => p !== protocol && p !== 'unknown')) conflicts.push({ type: 'protocol-mismatch', products: [id], protocols });
-      return { id, status: records.length || launchers.length ? 'observed' : 'not-observed', versions, protocols, instances: Math.max(records.length, launchers.length), launchers: launchers.length };
-    });
-    const boxes = hosts.map(host => {
-      // An inaccessible shadow or unknown box is not evidence of a collision.
-      const launcher = host.shadowRoot?.querySelector('[data-exp-part="launcher"]');
-      if (!launcher || !launcher.getClientRects().length || getComputedStyle(launcher).visibility === 'hidden') return null;
-      return { id: host.dataset.productId, box: launcher.getBoundingClientRect() };
-    }).filter(x => x && supportedProducts.includes(x.id));
-    for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) {
-      const x = boxes[a], y = boxes[b];
-      if (Math.min(x.box.right, y.box.right) - Math.max(x.box.left, y.box.left) > 2 && Math.min(x.box.bottom, y.box.bottom) - Math.max(x.box.top, y.box.top) > 2)
-        conflicts.push({ type: 'launcher-overlap', products: [x.id, y.id] });
-    }
-    return { scope: 'current-page', installationInventory: 'unavailable', products, conflicts,
-      status: conflicts.length ? 'conflicts-detected' : 'no-conflicts-observed',
-      limitations: ['Disabled products and products outside their match rules cannot be enumerated.', 'Only reported registrations, protocol mismatches, duplicate instances and observable launcher overlap are checked.'] };
-  }
   // Diagnostics: the hardest-to-read text on screen and what covers the page, so a washed-out site can be
   // diagnosed from a copied report. Records colors and element names only, never page text.
   function readabilityScan({limit=25,budget=6000}={}){
@@ -844,12 +1051,9 @@ const ExtraPotionsDiagnostics = (() => {
     }
     return {scanned:nodes.length,truncated:nodes.length>=budget,viewport:{width:innerWidth,height:innerHeight},colorScheme:styleOf(document.documentElement).colorScheme,worst:rows.slice(0,limit),overlays,points};
   }
-  function createReport(product, details = {}, core = {}) {
-    const { host, shadow: suppliedShadow, ...rest } = details;
-    const shadow = suppliedShadow || host?.shadowRoot;
-    const id = String(product || 'ExtraPotions').toLowerCase();
-    const registration = registerProduct(id, details.product?.version || details.version, host);
-    const data = clean(rest);
+  // options: { id, name, version, own, unit, scan }. scan adds the hardest-to-read text and what covers the page, for the
+  // products that change a site's colours.
+  function long({ id, name, version, own = {}, unit = null, scan = false }) {
     const count = selector => document.querySelectorAll(selector).length;
     const navigation = performance.getEntriesByType('navigation')[0];
     const resources = performance.getEntriesByType('resource');
@@ -863,713 +1067,16 @@ const ExtraPotionsDiagnostics = (() => {
       layout: { documentWidth: document.documentElement?.scrollWidth || 0, documentHeight: document.documentElement?.scrollHeight || 0, scrollX, scrollY, horizontalOverflow: (document.documentElement?.scrollWidth || 0) > innerWidth },
       preferences: { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, darkColorScheme: matchMedia('(prefers-color-scheme: dark)').matches, forcedColors: matchMedia('(forced-colors: active)').matches },
       performance: { navigation: navigation ? { type: navigation.type, durationMs: Math.round(navigation.duration), responseMs: Math.round(navigation.responseEnd), domInteractiveMs: Math.round(navigation.domInteractive), domContentLoadedMs: Math.round(navigation.domContentLoadedEventEnd), loadMs: Math.round(navigation.loadEventEnd), redirectCount: navigation.redirectCount } : null, resources: { count: resources.length, byType }, paint: performance.getEntriesByType('paint').map(e => ({ name: e.name, startMs: Math.round(e.startTime) })) },
-      privacy: { pageText: 'excluded', formValues: 'excluded', urlPathsAndQueries: 'excluded', resourceUrls: 'excluded', cookiesAndStorage: 'excluded; sanitized plugin state supplied separately' } };
+      privacy: { pageText: 'excluded', formValues: 'excluded', urlPathsAndQueries: 'excluded', resourceUrls: 'excluded', cookiesAndStorage: 'excluded' } };
     const environment = { hostname: location.hostname, topLevelContext: window.top === window.self, visibility: document.visibilityState, online: navigator.onLine, language: navigator.language, userAgent: navigator.userAgent, viewport: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio } };
-    const rect = n => { const b = n.getBoundingClientRect(); return { width: b.width, height: b.height, x: b.x, y: b.y, visible: !!n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden' }; };
-    const first = selector => shadow?.querySelector(selector) || null;
-    const visibleFirst = selector => [...(shadow?.querySelectorAll(selector) || [])].find(n => !n.hidden && n.getClientRects().length) || first(selector);
-    const progressCard = first('[data-exp-part="progress-card"]');
-    const launcher = first('[data-exp-part="launcher"]');
-    const launcherRow = first('[data-exp-part="launcher-row"]');
-    const menu = first('[data-exp-part="dock"]');
-    const notice = visibleFirst('[data-exp-update-notice],.update-notice,.changelog');
-    const uiGeometry = {
-      progressCardRect: progressCard ? rect(progressCard) : null,
-      launcherRect: launcher ? rect(launcher) : null,
-      launcherRowRect: launcherRow ? rect(launcherRow) : null,
-      menuRect: menu ? rect(menu) : null,
-      noticeRect: notice ? rect(notice) : null,
-    };
-    const ui = {
-      mounted: !!host?.isConnected,
-      menuSizing: 'viewport-clamped',
-      uiGeometry,
-      progressPanelWidth: progressCard ? Math.round(progressCard.getBoundingClientRect().width) : null,
-      launcherRowWidth: launcherRow ? Math.round(launcherRow.getBoundingClientRect().width) : null,
-      menuWidth: menu ? Math.round(menu.getBoundingClientRect().width) : null,
-      noticeWidth: notice && !notice.hidden ? Math.round(notice.getBoundingClientRect().width) : null,
-      surfaces: [...(shadow?.querySelectorAll('[data-exp-part="dock"]') || [])].map(rect),
-      categories: [...(shadow?.querySelectorAll('.route,.nav-item,.fl-tool-header') || [])].map(n => ({ name: redact(n.textContent.trim()), expanded: n.getAttribute('aria-expanded') })),
-      swatches: [...(shadow?.querySelectorAll('.exp-theme-swatch') || [])].map(n => ({ name: n.getAttribute('aria-label'), selected: n.getAttribute('aria-pressed'), ...rect(n) })),
-    };
+    const rect = node => { const box = node.getBoundingClientRect(); return { left: Math.round(box.left), top: Math.round(box.top), width: Math.round(box.width), height: Math.round(box.height) }; };
     let manager = null;
     try { if (typeof GM_info === 'object') manager = { name: GM_info.scriptHandler || null, version: GM_info.version || null, injectInto: GM_info.injectInto || null }; } catch {}
-    return { ...data, report: `${product} Diagnostics`, schemaVersion: 3, generatedAt: new Date().toISOString(), page,
-      technical: { manager, core: clean(core), capabilities: { mutationObserver: typeof MutationObserver === 'function', constructedStylesheets: typeof CSSStyleSheet === 'function' && 'replaceSync' in CSSStyleSheet.prototype, clipboard: !!navigator.clipboard, trustedTypes: !!globalThis.trustedTypes } },
-      console: { startedAt, scope: 'accessible-userscript-realm-and-window-events', limit: LIMIT, omitted, hooks: hooks.map(h => ({ level: h.level, installed: console[h.level] === h.wrapped })), entries: clean(entries), limitations: ['No DevTools history, browser-internal logs, or inaccessible isolated-world console messages.', 'Messages are redacted and bounded; attribution to another script is not inferred.'] },
-      // Product state is reported once, at the top level of the report.
-      plugin: { id, version: data.product?.version || data.version || registration?.dataset.expProductVersion || null, stateLocation: 'top-level', compatibility: compatibility() },
-      environment, ui, core: data.core || clean(core),
-      readability: data.readability || (() => { try { return readabilityScan(); } catch (error) { return { error: String(error?.message || error) }; } })() };
+    return { ...clean(own), report: name + ' Diagnostics', product: { id, version }, generatedAt: new Date().toISOString(), manager, page, environment,
+      menu: unit ? { state: unit.dataset.state, size: unit.dataset.size, theme: unit.dataset.mode, box: rect(unit) } : null,
+      console: { startedAt, limit: LIMIT, omitted, hooks: hooks.map(h => ({ level: h.level, installed: console[h.level] === h.wrapped })), entries: clean(entries) },
+      ...(scan ? { readability: (() => { try { return readabilityScan(); } catch (error) { return { error: String(error?.message || error) }; } })() } : {}) };
   }
-  function dispose() {
-    active = false;
-    for (const {level, original, wrapped} of hooks) if (console[level] === wrapped) console[level] = original;
-    removeEventListener('error', onError, true); removeEventListener('unhandledrejection', onRejection);
-    for (const marker of registrations.values()) marker.remove();
-  }
-  // Core owns the shared diagnostics interaction contract: Show/Hide first, Copy second,
-  // transient Diagnostics Copied / Copy Failed feedback, and fresh reports per action.
-  // The report behind each set of controls, so Report a Problem can attach a fresh one.
-  const reportSources = new WeakMap();
-  function reportSource(container) {
-    if (!container) return null;
-    if (reportSources.has(container)) return reportSources.get(container);
-    for (const node of container.querySelectorAll?.('*') || []) if (reportSources.has(node)) return reportSources.get(node);
-    return null;
-  }
-  function bindControls({ show, copy, output, getReport, notify = () => {}, onShow = () => {}, onCopy = () => {} }) {
-    let timer, generation = 0;
-    reportSources.set(output, getReport); reportSources.set(copy, getReport);
-    output.hidden = true; output.setAttribute('role', 'region');
-    output.setAttribute('aria-label', 'Page, technical, console, and plugin diagnostics'); output.tabIndex = 0;
-    show.setAttribute('aria-expanded', 'false');
-    // Short visible labels beside a Diagnostics row label; the full action stays in the accessible name.
-    const name = (node, text, label) => { node.textContent = text; node.setAttribute('aria-label', label); };
-    name(show, 'Show', 'Show Diagnostics'); name(copy, 'Copy', 'Copy Diagnostics');
-    const showClick = async () => {
-      const opening = output.hidden, ticket = ++generation;
-      output.hidden = !opening; output.classList.toggle('open', opening);
-      if (opening) name(show, 'Hide', 'Hide Diagnostics'); else name(show, 'Show', 'Show Diagnostics');
-      show.setAttribute('aria-expanded', String(opening)); show.classList.toggle('last-opened', opening);
-      if (opening) {
-        try { const report = await getReport(); if (ticket === generation) output.textContent = JSON.stringify(report, null, 2); }
-        catch { if (ticket === generation) output.textContent = 'Diagnostics unavailable.'; notify('Could not generate diagnostics.'); }
-      }
-      onShow(opening);
-    };
-    const copyClick = async () => {
-      copy.disabled = true; clearTimeout(timer);
-      try {
-        await navigator.clipboard.writeText(JSON.stringify(await getReport(), null, 2));
-        name(copy, 'Copied', 'Diagnostics copied'); onCopy();
-      } catch { name(copy, 'Failed', 'Copy failed'); notify('Could not copy diagnostics. Use Show.'); }
-      finally { copy.disabled = false; timer = setTimeout(() => { name(copy, 'Copy', 'Copy Diagnostics'); }, 1600); }
-    };
-    show.addEventListener('click', showClick); copy.addEventListener('click', copyClick);
-    return () => { ++generation; clearTimeout(timer); show.removeEventListener('click', showClick); copy.removeEventListener('click', copyClick); };
-  }
-  function createControls(getReport, notify) {
-    const wrapper = document.createElement('div'); wrapper.className = 'diagnostics-controls';
-    const actions = document.createElement('div'); actions.className = 'action-pair';
-    const show = document.createElement('button'), copy = document.createElement('button'), output = document.createElement('pre');
-    for (const button of [show, copy]) { button.type = 'button'; button.className = 'life-btn action'; }
-    output.className = 'diag';
-    bindControls({ show, copy, output, getReport, notify });
-    actions.append(show, copy); wrapper.append(actions, output); return wrapper;
-  }
-  return Object.freeze({ createReport, readabilityScan, registerProduct, compatibility, bindControls, createControls, reportSource, dispose, cleanErrorMessage, cleanErrorStack });
-})();
-
-/* Canonical ExtraPotions shared lifecycle runtime. */
-function createProductLifecycle(shared) {
-  const VERSION = shared.version;
-  const PROTOCOL = 'exp-core-coordination-v1';
-  const CAPABILITIES = new Set(['lifecycle', 'settings', 'diagnostics', 'dom-scheduler', 'navigation', 'launcher', 'ui']);
-  const products = new Map();
-  const cleanups = new Set();
-  const errors = [];
-  const metrics = { batches: 0, roots: 0, startedAt: Date.now() };
-  let coordinator;
-  const navigationSubscribers = new Set();
-  let stopNavigationHooks;
-  let suiteControlCleanup;
-
-  function compareVersions(left, right) {
-    const a = String(left).split(/[.-]/).slice(0, 3).map((part) => Number(part) || 0);
-    const b = String(right).split(/[.-]/).slice(0, 3).map((part) => Number(part) || 0);
-    for (let index = 0; index < 3; index += 1) if (a[index] !== b[index]) return a[index] > b[index] ? 1 : -1;
-    return 0;
-  }
-
-  function negotiate(peerVersion, peerProtocol = PROTOCOL) {
-    if (peerProtocol !== PROTOCOL || !/^\d+\.\d+\.\d+/.test(peerVersion || '')) return { compatible: false, selection: 'isolated', reason: 'PROTOCOL_INCOMPATIBLE' };
-    const comparison = compareVersions(VERSION, peerVersion);
-    return { compatible: true, selection: comparison < 0 ? 'peer-newer' : comparison > 0 ? 'local-newer' : 'equal', reason: 'COMPATIBLE' };
-  }
-
-  const safeError = (error, source = 'core') => {
-    const message = ExtraPotionsDiagnostics.cleanErrorMessage(String(error && error.message || error || 'Unknown error'));
-    errors.push({ source, code: error && error.code || 'UNEXPECTED', message, at: Date.now() });
-    if (errors.length > 12) errors.shift();
-  };
-
-  function ensureCoordinator() {
-    if (!document.documentElement) return null;
-    coordinator = document.querySelector('[data-exp-core-coordinator="1"]');
-    if (!coordinator) {
-      coordinator = document.createElement('meta');
-      coordinator.dataset.expCoreCoordinator = '1';
-      coordinator.dataset.protocol = PROTOCOL;
-      coordinator.dataset.protocolVersion = '1';
-      document.documentElement.append(coordinator);
-    }
-    const selected = coordinator.dataset.activeCoreVersion;
-    if (!selected || compareVersions(VERSION, selected) > 0) coordinator.dataset.activeCoreVersion = VERSION;
-    return coordinator;
-  }
-
-  function announce(type, detail = {}) {
-    const node = ensureCoordinator();
-    if (!node) return;
-    const payload = { protocol: PROTOCOL, protocolVersion: 1, coreVersion: VERSION, type, ...detail };
-    document.dispatchEvent(new CustomEvent('exp-core:coordination', { detail: payload }));
-  }
-
-  function publishProduct(manifest, state) {
-    const node = ensureCoordinator();
-    if (!node) return;
-    const key = `product${manifest.id.replace(/[^a-z0-9]/gi, '')}`;
-    node.dataset[key] = JSON.stringify({ id: manifest.id, version: manifest.version, state, capabilities: manifest.capabilities });
-    announce('product-state', { productId: manifest.id, productVersion: manifest.version, state });
-  }
-
-  function validateManifest(manifest) {
-    if (!manifest || !/^[a-z][a-z0-9-]+$/.test(manifest.id || '')) throw Object.assign(new Error('Invalid product ID'), { code: 'MANIFEST_ID' });
-    if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.version || '')) throw Object.assign(new Error('Invalid product version'), { code: 'MANIFEST_VERSION' });
-    if (!Array.isArray(manifest.capabilities)) throw Object.assign(new Error('Capabilities must be an array'), { code: 'MANIFEST_CAPABILITIES' });
-    const missing = manifest.capabilities.filter((item) => !CAPABILITIES.has(item));
-    if (missing.length) throw Object.assign(new Error(`Missing Core capability: ${missing.join(', ')}`), { code: 'CAPABILITY_MISSING' });
-  }
-
-  function register(manifest, hooks) {
-    validateManifest(manifest);
-    if (products.has(manifest.id)) return products.get(manifest.id).public;
-    const record = { manifest: Object.freeze({ ...manifest }), hooks, state: 'registered', queue: Promise.resolve(), desiredEnabled: false };
-    const transition = (allowed, next, action) => {
-      record.queue = record.queue.catch(() => {}).then(async () => {
-        if (!allowed.includes(record.state)) return;
-        try {
-          if(next==='enabled'&&shared.suiteSitePaused?.()){record.state='disabled';publishProduct(record.manifest,'disabled');return;}
-          await action?.();
-          record.state = next;
-          publishProduct(record.manifest, next);
-        } catch (error) {
-          record.state = 'failed';
-          safeError(error, manifest.id);
-          publishProduct(record.manifest, 'failed');
-          throw error;
-        }
-      });
-      return record.queue;
-    };
-    const enable = () => {
-      record.desiredEnabled = true;
-      if (shared.suiteSitePaused?.()) return transition(['initialized'], 'disabled');
-      return transition(['initialized', 'disabled'], 'enabled', hooks.enable);
-    };
-    const disable = () => { record.desiredEnabled = false; return transition(['enabled'], 'disabled', hooks.disable); };
-    record.public = Object.freeze({
-      manifest: record.manifest,
-      get state() { return record.state; },
-      initialize: () => transition(['registered', 'failed'], 'initialized', hooks.initialize),
-      enable,
-      disable,
-      cleanup: () => transition(['registered', 'initialized', 'enabled', 'disabled', 'failed'], 'cleaned', hooks.cleanup)
-    });
-    products.set(manifest.id, record);
-    if (!suiteControlCleanup && typeof shared.onSuiteEvent === 'function') {
-      suiteControlCleanup = shared.onSuiteEvent((event) => {
-        if (event.type !== 'suite.site-control' || event.detail?.hostname !== String(location.hostname || 'local-document').toLowerCase()) return;
-        for (const item of products.values()) {
-          item.queue=item.queue.catch(()=>{}).then(async()=>{const paused=shared.suiteSitePaused?.();try{if(paused&&item.state==='enabled'){await item.hooks.disable?.();item.state='disabled';publishProduct(item.manifest,'disabled');}else if(!paused&&item.desiredEnabled&&item.state==='disabled'){await item.hooks.enable?.();item.state='enabled';publishProduct(item.manifest,'enabled');}}catch(error){item.state='failed';safeError(error,item.manifest.id);publishProduct(item.manifest,'failed');}});
-        }
-      }, { type: 'suite.site-control' });
-      cleanups.add(() => { suiteControlCleanup?.(); suiteControlCleanup = null; });
-    }
-    publishProduct(record.manifest, 'registered');
-    return record.public;
-  }
-
-  function createScheduler(callback, options = {}) {
-    let observer;
-    let sharedObserverCleanup;
-    let frame = 0;
-    let active = false;
-    const roots = new Set();
-    const flush = () => {
-      frame = 0;
-      if (!active || !roots.size) return;
-      const batch = [...roots];
-      roots.clear();
-      metrics.batches += 1;
-      metrics.roots += batch.length;
-      try { callback(batch); } catch (error) { safeError(error, options.source || 'scheduler'); }
-    };
-    const queueRoot = (root) => {
-      if (!active || !root || root.closest?.('[data-exp-owned="1"]')) return false;
-      const target = root.nodeType === Node.TEXT_NODE ? root.parentElement : root;
-      if (!target) return false;
-      roots.add(target);
-      return true;
-    };
-    const schedule = (root) => {
-      if (!queueRoot(root)) return;
-      if (!frame) frame = requestAnimationFrame(flush);
-    };
-    const startDedicatedObserver = () => {
-      observer = new MutationObserver((mutations) => {
-        for (const mutation of mutations) {
-          const target = mutation.target?.nodeType === Node.TEXT_NODE ? mutation.target.parentElement : mutation.target;
-          if (!target) continue;
-          if (target.closest?.('[data-exp-owned="1"]')) continue;
-          if (mutation.type === 'childList') {
-            const changed = [...mutation.addedNodes, ...mutation.removedNodes];
-            if (changed.length && changed.every((node) => node.nodeType === 1 && (node.matches?.('[data-exp-owned="1"]') || node.closest?.('[data-exp-owned="1"]')))) continue;
-          }
-          schedule(target);
-        }
-      });
-      observer.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-        attributes: Boolean(options.attributes),
-        characterData: Boolean(options.characterData),
-        attributeFilter: options.attributeFilter
-      });
-    };
-    return Object.freeze({
-      start() {
-        if (active) return;
-        active = true;
-        if (!options.attributes && typeof shared.observePageBatch === 'function') {
-          const productId = options.source || 'scheduler';
-          const phase = options.phase || shared.suiteContract?.(productId)?.presentationPhases?.[0] || 'observe';
-          sharedObserverCleanup = shared.observePageBatch((batch, batchRoots, details) => {
-            for (let index = 0; index < batchRoots.length; index += 1) {
-              const types = Array.isArray(details?.[index]?.types) ? details[index].types : [];
-              if (!options.characterData && types.length && types.every(type => type === 'characterData')) continue;
-              queueRoot(batchRoots[index]);
-            }
-            if (roots.size) {
-              if (frame) { cancelAnimationFrame(frame); frame = 0; }
-              flush();
-            }
-          }, { productId, phase });
-        } else if (!options.attributes && typeof shared.observePage === 'function') {
-          sharedObserverCleanup = shared.observePage((batch, root) => {
-            const types = Array.isArray(batch?.types) ? batch.types : [];
-            if (!options.characterData && types.length && types.every(type => type === 'characterData')) return;
-            schedule(root);
-          }, { productId: options.source || 'scheduler' });
-        } else {
-          startDedicatedObserver();
-        }
-        schedule(document.documentElement);
-      },
-      stop() {
-        active = false;
-        sharedObserverCleanup?.();
-        sharedObserverCleanup = null;
-        observer?.disconnect();
-        observer = null;
-        roots.clear();
-        if (frame) cancelAnimationFrame(frame);
-        frame = 0;
-      },
-      schedule,
-      flush
-    });
-  }
-
-  function onNavigation(callback) {
-    if (typeof callback !== 'function') throw new TypeError('Navigation callback must be a function');
-    if (typeof shared.observeNavigation === 'function') {
-      let disposed = false;
-      // A subscriber that throws is recorded in this lifecycle's diagnostics instead of only reaching the console.
-      const stop = shared.observeNavigation(event => {
-        try { callback({ href: event.href, kind: event.kind, epoch: event.epoch }); } catch (error) { safeError(error, 'core.navigation'); }
-      }, { owner: 'lifecycle' });
-      const cleanup = () => {
-        if (disposed) return;
-        disposed = true;
-        stop();
-        cleanups.delete(cleanup);
-      };
-      cleanups.add(cleanup);
-      return cleanup;
-    }
-    let previous=location.href;
-    const subscriber=({href})=>{if(href!==previous){previous=href;callback({href});}};
-    if (!stopNavigationHooks) {
-      const originals={},wrappers={};
-      // Each subscriber runs on its own: one that throws is recorded, the others still hear the change, and the
-      // page's own pushState/replaceState never sees the error.
-      const check=()=>{const href=location.href;for(const notify of [...navigationSubscribers]){try{notify({href});}catch(error){safeError(error,'core.navigation');}}};
-      for(const name of ['pushState','replaceState']){const original=history[name];originals[name]=original;const wrapped=function(...args){const result=Reflect.apply(original,this,args);check();return result;};wrappers[name]=wrapped;history[name]=wrapped;}
-      addEventListener('popstate',check);addEventListener('hashchange',check);globalThis.navigation?.addEventListener('currententrychange',check);
-      stopNavigationHooks=()=>{for(const name of Object.keys(wrappers))if(history[name]===wrappers[name])history[name]=originals[name];removeEventListener('popstate',check);removeEventListener('hashchange',check);globalThis.navigation?.removeEventListener('currententrychange',check);stopNavigationHooks=null;};
-    }
-    navigationSubscribers.add(subscriber);
-    let disposed=false;
-    const cleanup=()=>{if(disposed)return;disposed=true;navigationSubscribers.delete(subscriber);cleanups.delete(cleanup);if(!navigationSubscribers.size)stopNavigationHooks?.();};
-    cleanups.add(cleanup);return cleanup;
-  }
-
-
-  function protectLauncherHost(host) { return shared.reference.protectLauncherHost(host); }
-
-  function registerLauncher(host, options) { const cleanup = shared.registerLauncher(host, options); cleanups.add(cleanup); return cleanup; }
-
-  function pageView() {
-    try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow?.document) return unsafeWindow; } catch {}
-    return window;
-  }
-
-  function isShadowRoot(node) {
-    return Boolean(node && node.nodeType === 11 && node.host);
-  }
-
-  // Every stylesheet Core injects begins with an empty marker rule. A constructed sheet
-  // has no owner node, and a theming tool cannot see a JavaScript flag across
-  // userscript sandboxes, but it can always read the first rule through the CSSOM.
-  const OWNED_SHEET_MARKER = '.exp-owned-sheet-marker{}';
-  const ensureMarker = (text) => { const value = String(text || ''); return value.startsWith(OWNED_SHEET_MARKER) ? value : OWNED_SHEET_MARKER + value; };
-
-  function appendShadowStyle(root, css, data) {
-    const node = document.createElement('style');
-    try { node.textContent = ensureMarker(css); } catch (error) { safeError(error, 'core.style'); }
-    node.dataset.expOwned = '1';
-    for (const [key, value] of Object.entries(data || {})) node.dataset[key] = String(value);
-    root.append(node);
-    return node;
-  }
-
-  function paintToken() {
-    return `expink${Math.random().toString(36).slice(2, 10)}`;
-  }
-
-  function withPaintProbe(css, token) {
-    css = ensureMarker(css);
-    return `${css}\n[data-${token}]{color:rgb(1, 2, 3)!important}`;
-  }
-
-  function isConnectedNode(node) {
-    try { return Boolean(node && (node.isConnected || node.host?.isConnected)); } catch { return false; }
-  }
-
-  function sheetHasRules(sheet) {
-    try { return sheet.cssRules.length > 0; } catch { return null; }
-  }
-
-  function sawPaint(token, parent) {
-    if (!parent || !isConnectedNode(parent)) return false;
-    const probe = document.createElement('span');
-    probe.setAttribute(`data-${token}`, '');
-    parent.append(probe);
-    let painted = false;
-    try { painted = getComputedStyle(probe).color === 'rgb(1, 2, 3)'; } catch {}
-    try { probe.remove(); } catch { probe.parentNode?.removeChild(probe); }
-    return painted;
-  }
-
-  function writeSheet(sheet, text, view) {
-    const source = ensureMarker(text);
-    try { sheet.replaceSync(source); return; } catch {}
-    view.Function('sheet', 'css', 'sheet.replaceSync(css)')(sheet, source);
-  }
-
-  function setAdopted(host, sheets) {
-    try { host.adoptedStyleSheets = sheets; return; } catch {}
-    const view = pageView();
-    const proto = isShadowRoot(host) ? (view.ShadowRoot || ShadowRoot).prototype : (view.Document || Document).prototype;
-    const desc = Object.getOwnPropertyDescriptor(proto, 'adoptedStyleSheets');
-    if (!desc?.set) throw new Error('adoptedStyleSheets unavailable');
-    desc.set.call(host, sheets);
-  }
-
-  function adoptConstructable(host, css, shadow) {
-    const view = pageView();
-    const Ctor = view.CSSStyleSheet || (typeof CSSStyleSheet === 'function' ? CSSStyleSheet : null);
-    if (typeof Ctor !== 'function' || !Ctor.prototype.replaceSync) return null;
-    const current = host.adoptedStyleSheets;
-    if (!current || typeof current[Symbol.iterator] !== 'function') return null;
-    const sheet = new Ctor();
-    const token = paintToken();
-    writeSheet(sheet, withPaintProbe(css, token), view);
-    const before = current.length;
-    setAdopted(host, [...current, sheet]);
-    const sample = shadow || host.documentElement || host;
-    if (host.adoptedStyleSheets.length !== before + 1) {
-      try { setAdopted(host, [...host.adoptedStyleSheets].filter((item) => item !== sheet)); } catch {}
-      throw new Error('adoptedStyleSheets ignored');
-    }
-    const painted = isConnectedNode(sample) ? sawPaint(token, sample) : sheetHasRules(sheet) !== false;
-    if (!painted) {
-      try { setAdopted(host, [...host.adoptedStyleSheets].filter((item) => item !== sheet)); } catch {}
-      throw new Error('adoptedStyleSheets did not paint');
-    }
-    writeSheet(sheet, css, view);
-    return {
-      sheet,
-      write: (text) => writeSheet(sheet, text, view),
-      detach() {
-        try { setAdopted(host, [...host.adoptedStyleSheets].filter((item) => item !== sheet)); } catch {}
-      }
-    };
-  }
-
-  // Shadow roots share one constructed sheet per stylesheet text. Paint is probed once per
-  // page: every probe forces a style recalculation of the whole page, which on a site with
-  // thousands of components (Reddit) cost seconds. Later roots only check that their adopted
-  // list took the sheet. A root that edits its style gets its own copy first.
-  const sharedShadowSheets = new Map();
-  // null until the first connected root answers; false sends every later root to the fallback.
-  let shadowAdoptionPaints = null;
-
-  function withoutOne(list, sheet, replacement) {
-    const next = [...list];
-    const index = next.lastIndexOf(sheet);
-    if (index >= 0) { if (replacement) next[index] = replacement; else next.splice(index, 1); }
-    return next;
-  }
-
-  function adoptionPaints(root, Ctor, view) {
-    const token = paintToken();
-    const probe = new Ctor();
-    writeSheet(probe, withPaintProbe('', token), view);
-    setAdopted(root, [...root.adoptedStyleSheets, probe]);
-    try { return sawPaint(token, root); } finally { try { setAdopted(root, withoutOne(root.adoptedStyleSheets, probe)); } catch {} }
-  }
-
-  function adoptShared(root, css) {
-    const view = pageView();
-    const Ctor = view.CSSStyleSheet || (typeof CSSStyleSheet === 'function' ? CSSStyleSheet : null);
-    if (typeof Ctor !== 'function' || !Ctor.prototype.replaceSync) return null;
-    const current = root.adoptedStyleSheets;
-    if (!current || typeof current[Symbol.iterator] !== 'function') return null;
-    if (shadowAdoptionPaints === false) throw new Error('adoptedStyleSheets did not paint');
-    let entry = sharedShadowSheets.get(css);
-    if (!entry) {
-      const created = new Ctor();
-      writeSheet(created, css, view);
-      entry = { sheet: created, users: 0 };
-    }
-    let sheet = entry.sheet;
-    const before = current.length;
-    setAdopted(root, [...current, sheet]);
-    if (root.adoptedStyleSheets.length !== before + 1) {
-      try { setAdopted(root, withoutOne(root.adoptedStyleSheets, sheet)); } catch {}
-      throw new Error('adoptedStyleSheets ignored');
-    }
-    if (shadowAdoptionPaints === null && isConnectedNode(root)) {
-      let painted = false;
-      try { painted = adoptionPaints(root, Ctor, view); } catch {}
-      shadowAdoptionPaints = painted;
-      if (!painted) {
-        try { setAdopted(root, withoutOne(root.adoptedStyleSheets, sheet)); } catch {}
-        throw new Error('adoptedStyleSheets did not paint');
-      }
-    }
-    entry.users += 1;
-    sharedShadowSheets.set(css, entry);
-    let shared = true;
-    const release = () => {
-      if (!shared) return;
-      shared = false;
-      entry.users -= 1;
-      if (entry.users <= 0 && sharedShadowSheets.get(css) === entry) sharedShadowSheets.delete(css);
-    };
-    return {
-      write(text) {
-        if (!shared) { writeSheet(sheet, text, view); return; }
-        const own = new Ctor();
-        writeSheet(own, text, view);
-        const list = [...root.adoptedStyleSheets];
-        // A component that reassigned its list dropped the shared copy; the edit still lands.
-        setAdopted(root, list.includes(sheet) ? withoutOne(list, sheet, own) : [...list, own]);
-        release();
-        sheet = own;
-      },
-      detach() {
-        try { setAdopted(root, withoutOne(root.adoptedStyleSheets, sheet)); } catch {}
-        release();
-      }
-    };
-  }
-
-  function injectShadowStyle(root, css, data) {
-    const mark = (node) => {
-      node.dataset.expOwned = '1';
-      for (const [key, value] of Object.entries(data || {})) node.dataset[key] = String(value);
-      return node;
-    };
-    const fail = (error) => safeError(Object.assign(error || new Error('Style injection failed'), { code: 'STYLE_INJECTION' }), 'core.style');
-    // Adopted sheets stay inside the shadow and still apply when the page CSP
-    // blocks <style>. GM_addElement / GM_addStyle are not used here: managers
-    // attach those to the document and leak header/nav/button/* onto the site.
-    try {
-      const adopted = adoptShared(root, css);
-      if (adopted) {
-        const node = document.createElement('style');
-        let current = css;
-        Object.defineProperty(node, 'textContent', {
-          configurable: true,
-          enumerable: true,
-          get() { return current; },
-          set(value) {
-            current = String(value || '');
-            try { adopted.write(current); } catch (error) { fail(error); }
-          }
-        });
-        node.remove = () => {
-          try { adopted.detach(); } catch {}
-          if (node.parentNode) node.parentNode.removeChild(node);
-        };
-        try { root.append(node); } catch {}
-        return mark(node);
-      }
-    } catch (error) { fail(error); }
-    return appendShadowStyle(root, css, data);
-  }
-
-  function injectStyle(root, cssText, data = {}) {
-    const css = String(cssText || '');
-    if (isShadowRoot(root)) return injectShadowStyle(root, css, data);
-    const isShadow = false;
-    const view = pageView();
-    const doc = view.document || document;
-    const parent = isShadow ? root : (doc.documentElement || doc.head || doc.body);
-    const host = isShadow ? root : doc;
-    const sample = isShadow ? root : (doc.body || doc.documentElement);
-    const mark = (node) => {
-      node.dataset.expOwned = '1';
-      for (const [key, value] of Object.entries(data || {})) node.dataset[key] = String(value);
-      return node;
-    };
-    const fail = (error) => safeError(Object.assign(error || new Error('Style injection failed'), { code: 'STYLE_INJECTION' }), 'core.style');
-    const handle = (write, detach) => {
-      const node = document.createElement('style');
-      let current = css;
-      Object.defineProperty(node, 'textContent', {
-        configurable: true,
-        enumerable: true,
-        get() { return current; },
-        set(value) {
-          current = String(value || '');
-          try { write(current); } catch (error) { fail(error); }
-        }
-      });
-      node.remove = () => {
-        try { detach(); } catch {}
-        if (node.parentNode) node.parentNode.removeChild(node);
-      };
-      parent.append(node);
-      return mark(node);
-    };
-    try {
-      if (typeof GM_addElement === 'function') {
-        const token = paintToken();
-        let live = GM_addElement(parent, 'style', { textContent: withPaintProbe(css, token) });
-        if (live && sawPaint(token, sample)) {
-          try { live.textContent = ensureMarker(css); } catch {}
-          return handle(
-            (text) => {
-              try { live.textContent = ensureMarker(text); } catch {
-                const next = GM_addElement(parent, 'style', { textContent: ensureMarker(text) });
-                try { live.remove(); } catch {}
-                live = next;
-              }
-            },
-            () => { try { live.remove(); } catch {} }
-          );
-        }
-        try { live?.remove(); } catch {}
-      }
-    } catch (error) { fail(error); }
-    try {
-      if (!isShadow && typeof GM_addStyle === 'function') {
-        const token = paintToken();
-        let live = GM_addStyle(withPaintProbe(css, token));
-        if (live && sawPaint(token, sample)) {
-          try { live.textContent = ensureMarker(css); } catch {}
-          return handle(
-            (text) => {
-              try { live.textContent = ensureMarker(text); } catch { live = GM_addStyle(ensureMarker(text)); }
-            },
-            () => { try { live.remove(); } catch {} }
-          );
-        }
-        try { live?.remove(); } catch {}
-      }
-    } catch (error) { fail(error); }
-    try {
-      const adopted = adoptConstructable(host, css, sample);
-      if (adopted) return handle((text) => adopted.write(text), () => adopted.detach());
-    } catch (error) { fail(error); }
-    const node = document.createElement('style');
-    try { node.textContent = ensureMarker(css); } catch (error) { fail(error); }
-    parent.append(node);
-    return mark(node);
-  }
-
-  function diagnosticSnapshot() {
-    return {
-      core: { version: VERSION, protocol: PROTOCOL, capabilities: [...CAPABILITIES] },
-      products: [...products.values()].map(({ manifest, state }) => ({ id: manifest.id, version: manifest.version, state })),
-      metrics: { ...metrics, uptimeMs: Date.now() - metrics.startedAt },
-      errors: errors.map(({ at, source, code, message }) => ({ at, source, code, message }))
-    };
-  }
-
-  function focusMenuSurface(surface) { if (!(surface instanceof HTMLElement)) return false; if (!surface.hasAttribute('tabindex')) surface.setAttribute('tabindex', '-1'); surface.style.outline='none'; surface.focus({ preventScroll: true }); return true; }
-
-  // A cached document keeps its JS/DOM and resumes these same registrations on return.
-  addEventListener('pagehide', event => { if(event.persisted)return;for (const cleanup of [...cleanups]) { try { cleanup(); } catch {} } });
-  return Object.freeze({
-    VERSION, PROTOCOL, register, createScheduler, onNavigation, registerLauncher, announce, negotiate, safeError,
-    diagnosticSnapshot, diagnostics: diagnosticSnapshot, focusMenuSurface, injectStyle,
-    registerFloatingNotice: shared.registerFloatingNotice,
-    layoutFloatingNotices: shared.layoutFloatingNotices,
-    claimNotice: shared.claimNotice,
-    consumeVersionChange: shared.consumeVersionChange,
-  });
-}
-
-// Shared, local-only compatibility controls.
-const ExtraPotionsTools = (() => {
-  const PRODUCT_ROOT_IDS = {"thread":"exp-thread-root","dropper":"tdh-root","ward":"exp-ward-root"};
-  function placeDonationPanel(panel, trigger){
-    trigger.closest('.menu-head,header')?.after(panel);
-    panel.style.cssText='position:static!important;width:100%!important;max-width:100%!important;margin:7px 0;box-shadow:none';
-  }
-  function createBitcoinDonation(){
-    const address='bc1qg4xq63mwu63qc5dnqugk3qtxvulv5p3frjayna8ey8tu8ey4wpxsg92hv3';
-    const details=document.createElement('details');details.className='exp-bitcoin-donation';details.style.cssText='margin-top:7px;min-width:0';
-    const summary=document.createElement('summary');summary.textContent='₿ Bitcoin';summary.style.cssText='cursor:pointer;font-weight:700;padding:6px;border:1px solid var(--theme-line);border-radius:7px';
-    const code=document.createElement('code');code.textContent=address;code.setAttribute('aria-label','Bitcoin Donation Address');code.style.cssText='display:block;overflow-wrap:anywhere;word-break:break-all;user-select:all;margin:7px 0;font-size:var(--exp-font-size-body,13px);line-height:1.4';
-    const status=document.createElement('p');status.setAttribute('role','status');status.style.cssText='margin:5px 0 0;font-size:var(--exp-font-size-small,11px)';
-    const copy=button('Copy Bitcoin Address',async()=>{try{await navigator.clipboard.writeText(address);status.textContent='Bitcoin address copied.';}catch{status.textContent='Select and copy the address above.';}});copy.style.cssText='width:100%;min-width:0;white-space:normal;border-radius:7px';
-    const wallet=document.createElement('a');wallet.href='bitcoin:'+address;wallet.textContent='Open Bitcoin Wallet';
-    details.append(summary,code,copy,wallet,status);return details;
-  }
-  function compatibilitySnapshot(){
-    const rows=[];const warnings=[];const versions=new Set();
-    for(const [id,rootId] of Object.entries(PRODUCT_ROOT_IDS)){
-      const markers=[...document.querySelectorAll('[data-exp-diagnostics-product]')].filter(n=>n.dataset.expDiagnosticsProduct===id);
-      if(!markers.length)continue;
-      const productVersions=[...new Set(markers.map(n=>n.dataset.expProductVersion||'unknown'))];
-      const host=document.getElementById(rootId);
-      const core=host?.dataset.coreVersion||null;if(core)versions.add(core);
-      rows.push({id,versions:productVersions,core,instances:markers.length});
-      if(markers.length>1)warnings.push(`More than one ${id.toUpperCase()} instance is active.`);
-    }
-    if(versions.size>1)warnings.push('Different core versions are active. Update the products and reload this page.');
-    return {products:rows,warnings};
-  }
-  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='life-btn action';b.textContent=label;b.addEventListener('click',fn);return b;};
-  function card(title){const d=document.createElement('details');d.className='exp-tools-card';d.style.cssText='border:1px solid var(--theme-line,var(--line,#777));border-radius:7px;padding:7px;margin-top:8px';const s=document.createElement('summary');s.textContent=title;d.append(s);return d;}
-  function createCompatibilityControls(){const d=card('Product Compatibility'),out=document.createElement('div');out.setAttribute('aria-live','polite');function refresh(){out.replaceChildren();const value=compatibilitySnapshot();for(const p of value.products){const line=document.createElement('p');line.textContent=`${p.id.toUpperCase()} ${p.versions.join(', ')} · ${p.core?'core '+p.core:'native product UI'}`;out.append(line);}const status=document.createElement('p');status.textContent=value.warnings.join(' ')||'No mixed core versions or duplicate instances detected on this page.';out.append(status);const note=document.createElement('small');note.textContent='Only products running on this page are visible. This is not an online update check.';out.append(note);}d.addEventListener('toggle',()=>{if(d.open)refresh();});d.append(out,button('Refresh Compatibility',refresh));return d;}
-  function createSuiteSiteControls(){
-    const d=card('Site Control'),out=document.createElement('div');out.setAttribute('aria-live','polite');
-    const toggle=document.createElement('button');toggle.type='button';toggle.className='switch';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Pause all ExtraPotions products on this site');toggle.append(document.createElement('span'));
-    const row=document.createElement('div');row.className='row';const copy=document.createElement('div');copy.className='copy';const label=document.createElement('strong');label.textContent='Pause All on This Site';const help=document.createElement('small');help.className='help';help.textContent='Stops page changes from every active ExtraPotions product while keeping launchers and System recovery menus available.';copy.append(label,help);row.append(copy,toggle);
-    function refresh(){const core=ExtraPotionsCore;const paused=Boolean(core.suiteSitePaused());toggle.setAttribute('aria-checked',String(paused));out.replaceChildren();const status=document.createElement('p');status.textContent=core.suiteSitePausePersisted?.()===false?(paused?'Paused for this page. Storage is unavailable.':'Active for this page. Storage is unavailable.'):(paused?'ExtraPotions page features are paused on this site.':'ExtraPotions page features are active on this site.');out.append(status);for(const product of core.suiteSnapshot().products){const line=document.createElement('p'),state=core.latestSuiteState(product.id)?.state;line.textContent=`${product.id.toUpperCase()} · ${paused?'Site Paused':state?.status|| (state?.active===false?'Inactive':'Active')}`;out.append(line);}}
-    toggle.addEventListener('click',()=>{const core=ExtraPotionsCore;core.setSuiteSitePaused(!core.suiteSitePaused());refresh();});
-    const duration=document.createElement('select');duration.setAttribute('aria-label','Temporary Suite Pause Duration');for(const [value,label] of [['15','15 minutes'],['60','1 hour'],['240','4 hours']]){const option=document.createElement('option');option.value=value;option.textContent=label;duration.append(option);}const temporary=button('Pause Temporarily',()=>{ExtraPotionsCore.setSuiteSitePaused(true,location.hostname,Number(duration.value));refresh();});
-    d.addEventListener('toggle',()=>{if(d.open)refresh();});d.append(row,duration,temporary,out);refresh();return d;
-  }
-  const productRepositories = Object.freeze({dropper:'Dropper',ward:'WARD',thread:'THREAD'});
   const plain=(value,limit=200)=>String(value||'').replace(/https?:\/\/\S+/gi,'[link]').replace(/\S+@\S+/g,'[address]').replace(/\s+/g,' ').trim().slice(0,limit);
   function browserName(agent=''){
     const version=pattern=>(agent.match(pattern)||[])[1];
@@ -1577,3998 +1084,248 @@ const ExtraPotionsTools = (() => {
     const os=/Windows/.test(agent)?'Windows':/Android/.test(agent)?'Android':/iPhone|iPad/.test(agent)?'iOS':/Mac OS X/.test(agent)?'macOS':/CrOS/.test(agent)?'ChromeOS':/Linux/.test(agent)?'Linux':'Unknown OS';
     return name+' · '+os;
   }
-  // The minimum a maintainer needs to triage, short enough to be read before it is sent.
-  // Only settings that differ from the product's defaults are listed.
-  function issueSummary(report={},{settings,health={}}={}){
-    const lines=[],add=(label,value)=>{if(value)lines.push(`- ${label}: ${value}`);};
-    const self=report.plugin?.id;
-    add('Product',[productRepositories[self]||self,report.plugin?.version].filter(Boolean).join(' ')+(report.technical?.core?.version?' · Core '+report.technical.core.version:''));
-    add('Status',[plain(health.label),plain(health.reason)].filter(Boolean).join(' - '));
-    add('Other products on page',(report.plugin?.compatibility?.products||[]).filter(p=>p.id!==self&&p.status==='observed').map(p=>(productRepositories[p.id]||p.id)+' '+(p.versions||[]).join('/')).join(', '));
-    const manager=report.technical?.manager;add('Userscript manager',manager?.name?plain(manager.name+' '+(manager.version||''),60):'');
-    const env=report.environment||{};add('Browser',env.userAgent?browserName(env.userAgent):'');add('Site',plain(env.hostname,100));
-    if(env.viewport)add('Viewport',`${env.viewport.width}×${env.viewport.height} @${env.viewport.pixelRatio}x`);
-    if(settings?.current&&settings?.defaults){
-      const changed=Object.keys(settings.current).filter(key=>JSON.stringify(settings.current[key])!==JSON.stringify(settings.defaults[key])).slice(0,25);
-      add('Settings changed from defaults',changed.map(key=>`${key}: ${plain(JSON.stringify(settings.current[key]),60)}`).join(', ')||'none');
-    }
+  // The minimum to look into a problem, short enough to be read before it is pasted. changed: the settings that differ
+  // from the defaults.
+  function short(report, { name, status, changed } = {}) {
+    const lines = [], add = (label, value) => { if (value) lines.push('- ' + label + ': ' + value); }, env = report.environment || {};
+    add('Product', name + ' ' + report.product.version); add('Status', [plain(status?.value), plain(status?.reason)].filter(Boolean).join(' - '));
+    add('Userscript manager', report.manager?.name ? plain(report.manager.name + ' ' + (report.manager.version || ''), 60) : '');
+    add('Browser', env.userAgent ? browserName(env.userAgent) : ''); add('Site', plain(env.hostname, 100));
+    if (env.viewport) add('Window', env.viewport.width + '×' + env.viewport.height + ' @' + env.viewport.pixelRatio + 'x');
+    if (changed) add('Changed settings', Object.entries(changed).slice(0, 25).map(([key, value]) => key + ': ' + plain(JSON.stringify(value), 60)).join(', ') || 'none');
     // A recorded message is a list of values: texts, and errors with a name and a message.
-    const said=entry=>(entry.values||[]).map(v=>typeof v==='string'?v:v?.message?[v.name,v.message].filter(Boolean).join(': '):'').filter(Boolean).join(' ');
-    const errors=[...(report.core?.errors||[]).map(e=>[e.at,[e.source,e.code,e.message].filter(Boolean).join(' ')]),...(report.console?.entries||[]).filter(e=>/error|warn/.test(e.level)).map(e=>[e.at,said(e)])]
-      .filter(([,text])=>text).sort(([a],[b])=>new Date(a||0)-new Date(b||0)).slice(-5);
-    if(errors.length)lines.push('- Recent errors:',...errors.map(([,text])=>'  - '+plain(text,200)));
-    const recent=(Array.isArray(report.activity)?report.activity:[]).filter(e=>e?.message).slice(-5);
-    if(recent.length)lines.push('- Recent activity:',...recent.map(e=>'  - '+new Date(e.at).toLocaleTimeString()+' · '+plain(e.message,120)));
+    const said = entry => (entry.values || []).map(value => typeof value === 'string' ? value : value?.message ? [value.name, value.message].filter(Boolean).join(': ') : '').filter(Boolean).join(' ');
+    const errors = (report.console?.entries || []).filter(entry => /error|warn/.test(entry.level)).map(said).filter(Boolean).slice(-5);
+    if (errors.length) lines.push('- Recent errors:', ...errors.map(error => '  - ' + plain(error, 200)));
+    const recent = (Array.isArray(report.activity) ? report.activity : []).filter(entry => entry?.message).slice(-5);
+    if (recent.length) lines.push('- Recent activity:', ...recent.map(entry => '  - ' + new Date(entry.at).toLocaleTimeString() + ' · ' + plain(entry.message, 120)));
     return lines.join('\n');
   }
-  // The address of GitHub's form says only the product and its version. The report is on the clipboard, so it reaches
-  // GitHub when the person has read it, pasted it and sent the form.
-  function productIssueUrl(id, version, {copied=false}={}) {
-    if (!Object.hasOwn(productRepositories,id)) throw new Error('Unknown product');
-    const product=productRepositories[id];
-    const safeVersion=/^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/.test(String(version))?String(version):'unknown';
-    const body=`Product: ${product} v${safeVersion}\n\nWhat happened?\n\nSteps to reproduce\n1. \n\nExpected behavior\n\nActual behavior\n\n`+(copied?'Report\n(It is on your clipboard. Paste it here and remove what you do not want to share.)\n':'Browser and userscript manager\n\n');
-    return 'https://github.com/ExtraPotions/'+product+'/issues/new?title='+encodeURIComponent('['+product+' '+safeVersion+'] Issue')+'&body='+encodeURIComponent(body);
+  // The address of GitHub's form says only the product and its version.
+  function issueUrl({ name, version, repository, copied }) {
+    const body = 'Product: ' + name + ' v' + version + '\n\nWhat happened?\n\nSteps to reproduce\n1. \n\nExpected behavior\n\nActual behavior\n\n' + (copied ? 'Report\n(It is on your clipboard. Paste it here and remove what you do not want to share.)\n' : 'Browser and userscript manager\n\n');
+    return 'https://github.com/' + repository + '/issues/new?title=' + encodeURIComponent('[' + name + ' ' + version + '] Issue') + '&body=' + encodeURIComponent(body);
   }
-  const productTimelines=new Map(),resettingProducts=new Set();
-  const productDataResetting=id=>resettingProducts.has(id);
-  function clearProductData(id, {legacyKeys=[]} = {}) {
-    if (!Object.hasOwn(productRepositories,id)) throw new Error('Unknown product');
-    resettingProducts.add(id);
-    try {
-    const owns=key=>key.startsWith(`exp:v3:${id}:`)||legacyKeys.some(base=>key===base||key.startsWith(base+':'));
-    const known=new Set([`exp:v3:${id}:settings`,`exp:v3:${id}:update-cache`,`exp:v3:${id}:installed-version`,`exp:v3:${id}:last-version-v2`,...legacyKeys]);
-    for(const storageName of ['localStorage','sessionStorage']) {
-      let storage;try{storage=globalThis[storageName];}catch{throw new Error('Could not access product storage.');}if(!storage)continue;
-      for(let i=0;i<storage.length;i++){const key=storage.key(i);if(key&&owns(key))known.add(key);}
-      for(const key of known) { try{storage.removeItem(key);}catch{throw new Error('Could not clear '+id+' data. Check browser storage permissions.');} }
-    }
-    try{if(typeof GM_listValues==='function')for(const key of GM_listValues())if(owns(key))known.add(key);}catch{throw new Error('Could not list product storage.');}
-    for(const key of known){if(typeof GM_deleteValue==='function')GM_deleteValue(key);else if(typeof GM_setValue==='function')GM_setValue(key,undefined);}
-    if(typeof GM_listValues==='function'&&GM_listValues().some(owns))throw new Error('Could not clear '+id+' data.');
-    productTimelines.delete(id);
-    return [...known];
-    } catch(error){resettingProducts.delete(id);throw error;}
+  function dispose() {
+    active = false;
+    for (const { level, original, wrapped } of hooks) if (console[level] === wrapped) console[level] = original;
+    removeEventListener('error', onError, true); removeEventListener('unhandledrejection', onRejection);
   }
-  // Groups consecutive entries that share a key, keeping the newest time and a count.
-  function groupTimelineEntries(entries,key=entry=>entry.reason){
-    const groups=[];for(const entry of entries||[]){const k=key(entry),last=groups.at(-1);
-      if(last&&last.key===k){last.count++;last.at=Math.max(last.at,Number(entry.at)||0);}else groups.push({...entry,key:k,count:1,at:Number(entry.at)||0});}
-    return groups;
-  }
-  function createProductTimeline(id,getHealth,notify=()=>{},{layout='classic',showActivity=true}={}) {
-    if(!Object.hasOwn(productRepositories,id))throw new Error('Unknown product');
-    const rows=document.createElement('div');rows.dataset.expProductTimeline='1';
-    let disposed=false;
-    function render(){rows.replaceChildren();for(const entry of (productTimelines.get(id)||[]).slice().reverse()){
-      const line=document.createElement('p');line.textContent=new Date(entry.at).toLocaleTimeString()+' · '+entry.state+' · '+entry.reason;
-      line.style.cssText='margin:6px 0;overflow-wrap:anywhere';rows.append(line);
-    }}
-    async function observedHealth(){const value=await getHealth();if(!disposed&&showActivity){
-      const history=productTimelines.get(id)||[];
-      const state=String(value?.state||'waiting').slice(0,30),reason=String(value?.reason||'Status unavailable.').replace(/https?:\/\/\S+/gi,'[page]').slice(0,500),last=history.at(-1);
-      if(!last||last.state!==state||last.reason!==reason){history.push({at:Date.now(),state,reason});if(history.length>30)history.shift();productTimelines.set(id,history);}
-      render();
-    }return value;}
-    const health=ExtraPotionsCore.createHealthControls(observedHealth,notify);
-    if(layout==='grouped'){
-      if(!showActivity){
-        const status=ExtraPotionsCore.createDisclosure('Status',health.element);status.open=true;
-        status.addEventListener('toggle',()=>{if(status.open)health.refresh();});
-        return {element:status,dispose(){disposed=true;health.dispose();},refresh:health.refresh};
-      }
-      // Status stays open so its recovery action is visible; history is one tap away.
-      const activity=document.createElement('div');activity.dataset.expProductActivity='1';
-      const log=ExtraPotionsCore.createDisclosure('Recent Activity',activity,rows);log.dataset.expSystemActivity='1';
-      const status=ExtraPotionsCore.createDisclosure('Status',health.element,log);status.open=true;
-      status.addEventListener('toggle',()=>{if(status.open)health.refresh();});
-      log.addEventListener('toggle',()=>{if(log.open)health.refresh();});
-      return {element:status,activity,log,dispose(){disposed=true;health.dispose();},refresh:health.refresh};
-    }
-    const timeline=ExtraPotionsCore.createDisclosure(id==='dropper'?'Dropper Status':'Product Timeline',health.element,rows);
-    timeline.addEventListener('toggle',()=>{if(timeline.open)health.refresh();});
-    return {element:timeline,dispose(){disposed=true;health.dispose();},refresh:health.refresh};
-  }
-  const RESET_ARM_MS=4000;
-  function groupedProductSystem({id,version,timeline,diagnostics,preferences,onReset,notify,issueSettings}) {
-    const product=productRepositories[id];
-    const system=document.createElement('div');system.dataset.expProductSystem=id;system.dataset.expSystemLayout='grouped';
-    system.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;max-width:100%;overflow-wrap:anywhere';
-    const wide=node=>{node.style.cssText+=';width:100%;min-width:0;white-space:normal;border-radius:7px';return node;};
-    const note=text=>{const p=document.createElement('p');p.textContent=text;p.style.cssText='margin:6px 0;font-size:var(--exp-font-size-small,11px);line-height:1.4';return p;};
-    // Support: Copy is the everyday action; Show stays available for review.
-    const pair=diagnostics.querySelector?.('.action-pair'),buttons=pair?[...pair.querySelectorAll(':scope > button')]:[];
-    const copy=buttons.find(b=>/^Copy/.test(b.textContent)),show=buttons.find(b=>/^(Show|Hide)/.test(b.textContent));
-    if(copy&&show){pair.insertBefore(show,copy);if(!pair.querySelector(':scope > [data-exp-diagnostics-label]')){const label=document.createElement('span');label.dataset.expDiagnosticsLabel='1';label.textContent='Diagnostics';pair.prepend(label);}pair.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px';ExpMenuHelp.setMenuHelp(copy,'Copy a fresh diagnostic snapshot for troubleshooting. Review it for private data before sharing.');}
-    const output=diagnostics.querySelector?.('pre');if(output)output.style.cssText+=';max-height:240px;overflow:auto';
-    const health=()=>({label:timeline.querySelector?.('[data-exp-health-state]')?.textContent||'',reason:timeline.querySelector?.('[data-exp-health-reason]')?.textContent||''});
-    // Each press makes a fresh report and copies its short form.
-    const report=wide(button('Report a Problem',async()=>{
-      if(report.disabled)return;report.disabled=true;
-      let copied=false;
-      try{let data=await ExtraPotionsDiagnostics.reportSource(diagnostics)();
-        // A product may keep its own report to its own facts; this one also needs versions, browser and script manager.
-        if(!data.plugin)data=ExtraPotionsCore.createDiagnosticsReport(id,data);
-        let settings=null;try{settings=issueSettings?.()||null;}catch{}
-        await navigator.clipboard.writeText(issueSummary(data,{settings,health:health()}));copied=true;}catch{}
-      try{const link=document.createElement('a');link.href=productIssueUrl(id,version,{copied});link.target='_blank';link.rel='noopener noreferrer';link.click();}
-      finally{report.disabled=false;}
-    }));
-    report.dataset.expSystemReport='1';
-    const support=document.createElement('section');support.setAttribute('aria-label','Diagnostics and Support');support.append(diagnostics,report);
-    // Reset: one tap arms, a second tap within a few seconds confirms. No browser dialogs.
-    const resetStatus=note('');resetStatus.setAttribute('role','status');resetStatus.setAttribute('aria-live','polite');
-    let armedUntil=0,armTimer=0;
-    const reset=wide(button('Reset All Settings',async()=>{
-      if(reset.disabled)return;
-      if(Date.now()>=armedUntil){
-        armedUntil=Date.now()+RESET_ARM_MS;reset.textContent='Tap Again to Reset';reset.dataset.expResetArmed='1';
-        resetStatus.textContent=`Tap again within ${RESET_ARM_MS/1000} seconds to permanently reset ${product}.`;
-        clearTimeout(armTimer);armTimer=setTimeout(disarm,RESET_ARM_MS);return;
-      }
-      disarm();reset.disabled=true;
-      try{await onReset();notify(product+' reset complete.');}catch{notify('Reset did not complete. Check storage permissions and try again.');}finally{reset.disabled=false;}
-    }));
-    reset.dataset.expDestructive='1';
-    function disarm(){clearTimeout(armTimer);armedUntil=0;reset.textContent='Reset All Settings';delete reset.dataset.expResetArmed;resetStatus.textContent='';}
-    reset.style.cssText+=';font-weight:600';
-    const resetCard=document.createElement('section');resetCard.setAttribute('aria-label','Reset Settings');resetCard.style.cssText='margin-block-start:12px;padding-block-start:8px';resetCard.append(reset,resetStatus);
-    reset.addEventListener('blur',disarm);
-    for(const [key,node] of [['status',timeline],['support',support],['preferences',preferences],['reset',resetCard]]){
-      if(!node)continue;node.dataset.expSystemItem=key;node.style.minWidth='0';node.style.maxWidth='100%';
-      const summary=node.tagName==='DETAILS'?node.querySelector(':scope > summary'):null;if(summary)summary.style.cssText+=';min-height:28px;padding:4px 0;box-sizing:border-box;cursor:pointer';system.append(node);
-    }
-    return system;
-  }
-  function createProductSystem({id,version,timeline,diagnostics,preferences,onReset,notify=()=>{},layout='grouped',issueSettings}) {
-    if(!Object.hasOwn(productRepositories,id))throw new Error('Unknown product');
-    if(layout==='grouped')return groupedProductSystem({id,version,timeline,diagnostics,preferences,onReset,notify,issueSettings});
-    const system=document.createElement('div');system.dataset.expProductSystem=id;
-    system.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;max-width:100%;overflow-wrap:anywhere';
-    const issue=button('Create GitHub Issue',()=>{const link=document.createElement('a');link.href=productIssueUrl(id,version);link.target='_blank';link.rel='noopener noreferrer';link.click();});
-    issue.style.cssText='width:100%;min-width:0;white-space:normal;border-radius:7px';
-    const reset=button('Reset All Settings',async()=>{
-      if(!confirm(`Reset all ${productRepositories[id]} settings and stored product data?`))return;
-      if(!confirm(`Confirm permanent reset of ${productRepositories[id]} data. This cannot be undone.`))return;
-      reset.disabled=true;
-      try{await onReset();notify(productRepositories[id]+' reset complete.');}catch{notify('Reset did not complete. Check storage permissions and try again.');}finally{reset.disabled=false;}
-    });
-    reset.style.cssText='width:100%;min-width:0;white-space:normal;border:1px solid #ff2438;border-radius:7px;background:#e11428;color:#fff;font-weight:700';
-    for(const [key,node] of [['timeline',timeline],['diagnostics',diagnostics],['issue',issue],['preferences',preferences],['reset',reset]]){node.dataset.expSystemItem=key;node.style.minWidth='0';node.style.maxWidth='100%';const summary=node.tagName==='DETAILS'?node.querySelector(':scope > summary'):null;if(summary)summary.style.cssText+=';min-height:28px;padding:4px 0;box-sizing:border-box;cursor:pointer';system.append(node);}
-    return system;
-  }
-  return Object.freeze({issueSummary,productIssueUrl,productDataResetting,clearProductData,groupTimelineEntries,createProductTimeline,createProductSystem,placeDonationPanel,createBitcoinDonation,compatibilitySnapshot,createCompatibilityControls,createSuiteSiteControls});
+  return Object.freeze({ long, short, issueUrl, failed, dispose, cleanErrorMessage, cleanErrorStack });
 })();
 
-/* Product sections as a filing cabinet: each section header is a drawer front. The product's own header
-   click opens its section and closes the others, so each product keeps its section code and lazy rendering.
-   Core reopens the last drawer when the menu opens and keeps one inner drawer (details) open per level. */
-const ExpMenuTabs = (() => {
-  const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
-  const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
-  // Drawer fronts use the short names the menus have always shown.
-  const shortLabels = Object.freeze({ appearance: 'Look', protection: 'Protect' });
-  const isOpen = entry => !entry.body.hidden && !entry.body.classList.contains('fl-tool-hidden');
+/* Puts a product's menu on a page: its host on top of it, its place and look, the rows every product has (Look and
+   System) and its messages. What the menu remembers about itself is in the script manager, where a site can't read it.
 
-  function mount({ panel, id, entries }) {
-    const document = panel.ownerDocument, view = document.defaultView;
-    const storageKey = 'exp:suite:menu-tab:' + id;
-    let disposed = false, queued = false, wasVisible = false, reopened = false;
-    const visible = () => !panel.hidden && panel.getClientRects().length > 0;
-    // The sections sit in one scrolling column; the open drawer's front stays pinned at its top.
-    const content = document.createElement('div');
-    content.className = 'exp-menu-content';
-    const renamed = [];
-    for (const entry of entries) {
-      const title = entry.header.querySelector('.fl-tool-title'), short = shortLabels[entry.label.toLowerCase()];
-      if (title && short) { renamed.push([title, title.textContent]); title.textContent = short; }
+   ExpProduct.mount({ id, name, version, mark, repository, support, notes, keep, shortcut,
+     loud,                           the newest version that was not marked quiet: only news of that kind is told after an update
+     settings(), change(patch),      the product's settings: uiTheme, siteColors, reduceMotion, updateNotifications, marks, …
+     describe(),                     { title, sub, percent, card, status: { value, tone, buttons }, drawers, look(), system() }
+     closed(),                       which closed form: tab, card, line or none
+     spot(state, width),             a place of the product's own for a menu that is this wide while it is closed, or null for the one
+                                     on the window's edge: { top, right or left, width or room, at }: exactly this wide, or at
+                                     most; at names what it sits on, and it glides when that changes
+     placed(state, height),          told how high it is there
+     keepClear(),                    boxes of the site's own controls that the closed menu on the window's edge stays off
+     siteTheme,                      false where the product does not colour the site
+     idle(),                         how long an open menu nobody touches stays, in milliseconds (0: until it is closed)
+     report(), changed(), scan,      facts for Diagnostics; settings that differ from the defaults; see ExpReport.long
+     ready(),                        whether the settings are the person's own yet; until then no update check
+     transfer: { name, write(), read(value) },
+     sync,                           see ExpSync.create
+     resetting()                     what else to clear at a Reset, before the page loads again }) */
+const ExpProduct = (() => {
+  const WIDTH = Object.freeze({ compact: 304, standard: 324, mini: 252 }), EDGE = 8, TAB = { width: 34, height: 44 }, ARM_MS = 4000, TOLD_MS = 2000, IDLE_MS = 15000, READ_MS = 30000, LARGEST = 200e6, WIDEST = 720, PAGE_ROOM = 160, LOW = 420, STAYS = 400, GLIDE_MS = 300, HOLD_MS = 2000;
+  const MODES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], SIZES = [['compact', 'Compact'], ['standard', 'Standard'], ['mini', 'Mini']];
+
+  // Size, width, the tab's place on the edge and the last drawer. Up to 4.x they were in every site's own storage: they
+  // move here once, and what is left there is deleted as soon as they are saved. What can't be read there is tried again
+  // on the next page: until then only what the person has chosen is saved. After a Reset nothing older is taken any more.
+  function memory(id, keep) {
+    const key = `exp:v3:${id}:menu`, old = name => { try { return keep.resets ? null : localStorage.getItem(name); } catch { closed = true; return null; } };
+    let value = keep.read(key, null), closed = false, moved = true, chosen = value?.later ? value : { later: true };
+    const save = () => keep.set(key, closed ? chosen : value);
+    if (!value || typeof value !== 'object' || value.later) {
+      const size = old('exp:suite:menu-size'); value = { size: Object.hasOwn(WIDTH, size) ? size : 'compact', width: Number(old('exp:suite:menu-width')) || 0, drawer: '' };
+      const delta = Number(old('exp:v3:launcher-grid-delta')); if (delta) value.top = Math.max(0, Math.min(1, (innerHeight - 60 + delta) / innerHeight)); value = { ...value, ...chosen }; delete value.later; moved = !closed && save();
     }
-    function place() {
-      if (content.parentNode) return;
-      const parent = entries[0].section.parentElement; if (!parent) return;
-      parent.insertBefore(content, entries[0].section);
-      content.append(...entries.map(entry => entry.section));
+    if (moved) for (const name of ['exp:suite:menu-size', 'exp:suite:menu-width', 'exp:suite:menu-tab:' + id, 'exp:v3:launcher-order', 'exp:v3:launcher-grid-delta', `exp:v3:${id}:update-cache`]) try { localStorage.removeItem(name); } catch {}
+    return Object.freeze({ get: name => value[name], set(name, next) { if (value[name] === next) return; value = { ...value, [name]: next }; chosen = { ...chosen, [name]: next }; save(); } });
+  }
+
+  // Sites take foreign elements out, hide them or build their page anew. The menu's comes back each time, in the top layer.
+  function hold(host) {
+    const root = document.documentElement, attributes = ['hidden', 'inert', 'aria-hidden', 'popover']; host.dataset.expOwned = '1';
+    function ensure() {
+      if (host.parentNode !== root) root.append(host);
+      for (const name of attributes.slice(0, 3)) host.removeAttribute(name);
+      if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual');
+      try { if (!host.matches(':popover-open')) host.showPopover(); } catch {}
     }
-    function open(index) { if (entries[index] && !isOpen(entries[index])) entries[index].header.click(); }
-    function sync() {
-      if (disposed) return;
-      place();
-      const now = visible();
-      // Products close their sections as the menu opens, so the remembered drawer is restored then.
-      if (now && (!wasVisible || reopened) && !entries.some(isOpen)) {
-        const remembered = entries.findIndex(entry => entry.key === read(storageKey));
-        open(remembered >= 0 ? remembered : 0);
-      }
-      wasVisible = now; reopened = false;
+    const soon = () => queueMicrotask(ensure), own = new MutationObserver(soon), page = new MutationObserver(() => { if (host.parentNode !== root) soon(); }), timer = setInterval(ensure, HOLD_MS);
+    ensure(); own.observe(host, { attributes: true, attributeFilter: attributes }); page.observe(root, { childList: true }); host.addEventListener('toggle', soon);
+    return () => { own.disconnect(); page.disconnect(); clearInterval(timer); host.removeEventListener('toggle', soon); };
+  }
+
+  function mount(options) {
+    const { id, name, version, sync, keep = ExpKeep.open(options.id) } = options, kept = memory(id, keep), host = document.createElement('div'), root = host.attachShadow({ mode: 'open' });
+    const dark = matchMedia('(prefers-color-scheme: dark)'), told = new Map(), cleanups = [];
+    let shows = false, armed = 0, resetting = false, frame = 0, gone = false, update = null, refused = false, shift = 0, drag = null, idle = 0, pull = null, spot = null, was = '', glide = 0;
+    const on = (node, type, run, how) => { node.addEventListener(type, run, how); cleanups.push(() => node.removeEventListener(type, run, how)); };
+    host.id = `exp-${id}-root`;
+    // A button, known by its label or an id of its own, says for two seconds what came of it; then it has its name again.
+    const tell = (button, text) => { told.set(button, text); menu.update(); setTimeout(() => { if (told.get(button) === text) { told.delete(button); if (!gone) menu.update(); } }, TOLD_MS); };
+    const button = (label, press, rest = {}) => ({ id: `${id}-${label.toLowerCase().replace(/\W+/g, '-')}`, press, ...rest, label: told.get(rest.id || label) || label });
+    const releaseUrl = `https://github.com/${options.repository}/releases`;
+
+    // Look and System: the same rows in the same order everywhere, the product's own after them.
+    const look = own => { const now = options.settings(); return [
+      { kind: 'pick', id: 'ui-theme', label: 'Menu Theme', options: MODES, value: now.uiTheme, set: uiTheme => options.change({ uiTheme }) },
+      options.siteTheme !== false && { kind: 'pick', id: 'site-colors', label: 'Site Theme', options: MODES, value: now.siteColors, set: siteColors => options.change({ siteColors }) },
+      { kind: 'pick', id: 'menu-size', label: 'Menu Size', options: kept.get('width') ? [['custom', 'Custom'], ...SIZES] : SIZES, value: kept.get('width') ? 'custom' : kept.get('size'), set: size => { if (size !== 'custom') { kept.set('size', size); kept.set('width', 0); } } },
+      { kind: 'switch', id: 'reduce-motion', label: 'Reduce Motion', on: now.reduceMotion, set: reduceMotion => options.change({ reduceMotion }) },
+      { kind: 'gap' }, ...(own.look?.() || [])]; };
+    const system = own => { const now = options.settings(), status = own.status || {}; return [
+      keep.outdated() ? { kind: 'line', id: 'status', label: 'Status', sub: wasReset, value: 'Needs Attention', tone: 'bad', buttons: [reload] }
+        : { kind: 'line', id: 'status', label: 'Status', sub: status.reason, value: status.value, tone: status.tone, buttons: status.buttons },
+      ...(sync ? [shared()] : []), ...(own.system?.() || []),
+      { kind: 'switch', id: 'update-notifications', label: 'Update Notifications', on: now.updateNotifications, set: updateNotifications => { options.change({ updateNotifications }); if (updateNotifications) check(true); } },
+      { kind: 'gap' },
+      ...(options.transfer ? [{ kind: 'line', label: 'Settings Transfer', buttons: [button('Export', () => save('Export', options.transfer.name, options.transfer.write)), button('Import', () => load('settings', async value => await options.transfer.read(value) !== false && tell('Import', 'Imported')))] }] : []),
+      { kind: 'line', label: 'Diagnostics', buttons: [button(shows ? 'Hide' : 'Show', () => { shows = !shows; }), button('Copy', () => { copy('Copy', () => JSON.stringify(report(), null, 2)); sync?.report(true); })] },
+      ...(shows ? [{ kind: 'text', id: 'diagnostics', value: JSON.stringify(report(), null, 2) }] : []),
+      { kind: 'wide', id: 'report', buttons: [button('Report a Problem', complain)] },
+      { kind: 'wide', id: 'reset', buttons: [button(resetting ? 'Resetting…' : armed ? 'Tap Again to Reset' : 'Reset All Settings', reset, { id: `${id}-reset`, tone: 'danger', disabled: resetting })] }]; };
+    // Closed until somebody wants it. A file does the same for devices without a service.
+    const shared = () => { const { value, tone, sub } = sync.status, saved = `${id}-sync-export`, merged = `${id}-sync-merge`; return { kind: 'more', id: 'sync', label: 'Sync', sub, value, tone, rows: () => [
+      { kind: 'field', id: 'sync-address', label: 'Address', placeholder: 'https://', value: sync.address, set: sync.use },
+      { kind: 'field', id: 'sync-device', label: 'Device', placeholder: sync.kindOfDevice, value: sync.chosen, set: sync.call }, ...sync.rows(),
+      { kind: 'line', id: 'sync-file', label: 'Sync File', buttons: [button('Export', () => save(saved, `${id}-sync.json`, sync.write), { id: saved }), button('Merge', () => load('sync', value => tell(merged, sync.read(value) ? 'Merged' : 'Nothing New')), { id: merged })] }] }; };
+    const describe = state => { const own = options.describe(state); return { ...own, drawers: [...own.drawers, { id: 'look', name: 'Look', icon: 'pen', rows: () => look(own) }, { id: 'system', name: 'System', icon: 'gear', rows: () => system(own) }] }; };
+
+    const report = () => ExpReport.long({ id, name, version, unit, own: options.report?.(), scan: options.scan });
+    async function copy(label, text) { try { await navigator.clipboard.writeText(text()); tell(label, 'Copied'); return true; } catch { tell(label, 'Copy Failed'); return false; } }
+    // GitHub's form gets the product and its version; the short report goes to the clipboard, to be read and pasted.
+    async function complain() {
+      let copied = false; try { await navigator.clipboard.writeText(ExpReport.short(report(), { name, status: options.describe().status, changed: options.changed?.() })); copied = true; } catch {}
+      visit(ExpReport.issueUrl({ name, version, repository: options.repository, copied }));
     }
-    const remember = event => {
-      const entry = entries.find(item => item.header.contains(event.target));
-      // Capture runs before the header's own handler: a click on a closed front is the drawer being opened.
-      if (entry && !isOpen(entry)) write(storageKey, entry.key);
-    };
-    // One inner drawer open per level: a level is the nearest enclosing drawer, so wrapped groups count too.
-    const level = node => node.parentElement?.closest('details,.fl-tool-body,.route-body');
-    // Attribute records arrive in order, unlike toggle events, so walking them newest first lets the last drawer opened win.
-    const exclusive = new view.MutationObserver(records => {
-      const done = new Set();
-      for (const record of records.reverse()) {
-        const details = record.target;
-        if (details.tagName !== 'DETAILS' || record.oldValue !== null || !details.open || done.has(details)) continue;
-        const home = level(details); if (!home) continue;
-        done.add(details);
-        for (const other of home.querySelectorAll('details[open]')) if (other !== details && level(other) === home) { other.open = false; done.add(other); }
-      }
-    });
-    panel.addEventListener('click', remember, true);
-    exclusive.observe(panel, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['open'] });
-    // A close and reopen in one task leaves the panel visible throughout; the old hidden or class value still shows it.
-    const observer = new view.MutationObserver(records => { if (records.some(record => record.attributeName === 'hidden' ? record.oldValue !== null : record.attributeName === 'class' && record.oldValue !== panel.getAttribute('class'))) reopened = true; if (!queued && !disposed) { queued = true; queueMicrotask(() => { queued = false; sync(); }); } });
-    observer.observe(panel, { attributes: true, attributeOldValue: true, attributeFilter: ['hidden', 'class', 'style'] });
-    const resize = new view.ResizeObserver(sync); resize.observe(panel);
-    sync();
-    return {
-      update: sync,
-      select(key) { const index = entries.findIndex(entry => entry.key === key); if (index >= 0) { write(storageKey, key); open(index); } },
-      destroy() {
-        disposed = true; observer.disconnect(); resize.disconnect();
-        panel.removeEventListener('click', remember, true); exclusive.disconnect();
-        for (const entry of entries) content.before(entry.section);
-        content.remove();
-        for (const [title, text] of renamed) title.textContent = text;
-      },
-    };
+    function visit(href) { const link = document.createElement('a'); Object.assign(link, { href, target: '_blank', rel: 'noopener noreferrer' }); link.click(); }
+    const failed = (title, reason) => menu.say({ kind: 'note', title, notes: [reason] });
+    function save(key, file, write) {
+      let data; try { data = JSON.stringify(write(), null, 2); } catch (error) { return failed('Not Exported', String(error.message)); }
+      const link = document.createElement('a'), url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      Object.assign(link, { href: url, download: file }); link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); tell(key, 'Saved');
+    }
+    function load(kind, read) {
+      const input = document.createElement('input'); Object.assign(input, { type: 'file', accept: '.json,application/json' });
+      input.addEventListener('change', async () => {
+        try { const file = input.files[0]; if (!file) return; if (file.size > LARGEST) throw Error(`The file is larger than ${LARGEST / 1e6} MB.`); await read(JSON.parse(await file.text())); }
+        catch (error) { failed(kind === 'sync' ? 'Not Merged' : 'Not Imported', error instanceof SyntaxError ? `This is not a ${kind} file.` : String(error.message)); }
+      });
+      input.click();
+    }
+    // The first tap arms it, the second within four seconds resets.
+    async function reset() {
+      if (!armed) { armed = setTimeout(() => { armed = 0; if (!gone) menu.update(); }, ARM_MS); return; }
+      clearTimeout(armed); armed = 0; resetting = true;
+      try { refused = true; keep.reset(); await options.resetting?.(); location.reload(); }
+      catch { resetting = refused = false; menu.say({ kind: 'note', title: 'Reset Did Not Complete', notes: ['The script manager kept something. Try again.'] }); }
+    }
+
+    // Another tab has reset the product: said once, when this page first wants to save something.
+    const wasReset = keep.unread ? 'Saved settings could not be read. Reload this page to save again.' : `${name} was reset. Reload this page to save again.`, reload = { id: `${id}-reload`, label: 'Reload', tone: 'main', press: () => location.reload() };
+    keep.onRefused(() => { if (refused || gone) return; refused = true; menu.say({ kind: 'note', title: keep.unread ? 'Not Saved' : `${name} Was Reset`, notes: ['Reload this page to save again.'], stay: true, buttons: [reload] }); });
+
+    // Messages: after an update, for a new version, and the changelog on request.
+    const versionNote = (kind, title, of, notes, buttons = []) => menu.say({ kind, title, version: 'v' + of, notes, stay: kind === 'changelog', buttons: [button('GitHub Release', () => visit(`${releaseUrl}/tag/v${of}`)), ...buttons] });
+    const changelog = () => { if (menu.message?.kind === 'changelog') return menu.dismiss(); menu.open(); versionNote('changelog', 'Changelog', version, options.notes); };
+    const updates = ExpUpdates.create({ id, version, repository: options.repository, keep, enabled: () => (options.ready?.() ?? true) && options.settings().updateNotifications });
+    async function check(force = false) {
+      const found = await updates.check(force); if (gone) return found;
+      update = found.available ? found : null; if (update) host.dataset.expUpdate = '1'; else delete host.dataset.expUpdate; menu.update();
+      if (update && !found.quiet && (force || updates.claim('available:' + found.latest))) versionNote('available', `${name} ${found.latest} Is Ready`, found.latest, found.details, [button('Install Update', () => { visit(found.installUrl); options.installing?.(found.latest); }, { tone: 'main' })]);
+      if (force && found.state === 'failed') menu.say({ kind: 'note', title: 'Update Check Failed', notes: ['GitHub did not answer. The next check comes by itself.'], ms: 8000 });
+      return found;
+    }
+
+    const menu = ExpMenu.create({ name, mark: options.mark, describe, closed: options.closed, place, drawer: kept.get('drawer'), onDrawer: drawer => kept.set('drawer', drawer), onState: state => { used(); if (state === 'open') raise(); options.onState?.(state); },
+      actions: [...(options.support ? [{ icon: 'heart', label: 'Support ' + name, press: () => visit(options.support) }] : []), { icon: 'notes', label: 'Changelog', press: changelog }] });
+    const unit = menu.element; unit.dataset.product = id;
+
+    // The open menu can be made wider at its left edge, by hand or with the arrow keys, Home and End. A double click or a
+    // Menu Size sets it back.
+    const side = document.createElement('div'), preset = () => WIDTH[kept.get('size')] || WIDTH.compact, widest = () => Math.min(WIDEST, innerWidth - PAGE_ROOM);
+    const fit = width => Math.round(Math.max(WIDTH.mini, Math.min(Math.max(preset(), widest()), width))), wide = () => { const chosen = pull?.to || kept.get('width'); return chosen && fit(chosen); }, widen = width => { kept.set('width', width && fit(width)); menu.update(); };
+    side.className = 'side'; side.tabIndex = 0; for (const [key, value] of [['role', 'separator'], ['aria-orientation', 'vertical'], ['aria-label', 'Menu Width'], ['aria-valuemin', WIDTH.mini], ['aria-valuemax', WIDEST]]) side.setAttribute(key, value);
+    unit.append(side);
+    on(side, 'pointerdown', event => { if (event.button !== 0) return; event.preventDefault(); try { side.setPointerCapture(event.pointerId); } catch {} pull = { from: event.clientX, width: wide() || preset(), to: 0 }; });
+    on(side, 'pointermove', event => { if (pull) { pull.to = pull.width + pull.from - event.clientX; layout(); } });
+    for (const type of ['pointerup', 'pointercancel']) on(side, type, () => { if (!pull) return; const { to } = pull; pull = null; if (to) widen(to); else layout(); });
+    on(side, 'dblclick', () => widen(0));
+    on(side, 'keydown', event => { const now = wide() || preset(), next = { ArrowLeft: now + 16, ArrowRight: now - 16, Home: WIDTH.mini, End: WIDEST }[event.key]; if (next) { event.preventDefault(); widen(next); } });
+    // Whatever layer the site has opened since, the menu comes on top when it opens.
+    function raise() { try { if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); } catch {} }
+
+    // On the window's edge the closed menu keeps its height, clear of the site's own buttons, and can be moved. The open one
+    // starts there and moves up only as far as it must to fit. In a place of the product's own it stays as long as it has
+    // STAYS below it.
+    const isTab = () => unit.dataset.state === 'tab' && !unit.hasAttribute('data-msg'), closedHeight = () => isTab() ? TAB.height : menu.height();
+    const savedTop = () => Math.max(EDGE, Math.min(innerHeight - closedHeight() - EDGE, Math.round(drag?.to ?? (kept.get('top') ?? .2) * innerHeight))), edgeTop = () => savedTop() + shift;
+    const move = to => { kept.set('top', Math.max(0, Math.min(1, to / innerHeight))); shift = 0; clear(); layout(); };
+    function clear() {
+      if (drag || menu.isOpen || spot) return false;
+      const tab = unit.dataset.state === 'tab', right = document.documentElement.clientWidth - (tab ? 0 : EDGE), left = right - (tab ? TAB.width : parseFloat(unit.style.getPropertyValue('--w'))), top = savedTop();
+      const next = ExpPlace.shift({ left, right, top, bottom: top + (tab ? TAB.height : menu.height()) }, host, options.keepClear?.());
+      if (next === shift) return false; shift = next; place(unit, unit.dataset.state); return true;
+    }
+    function place(node, state) {
+      const now = options.settings(), open = state === 'open', message = node.hasAttribute('data-msg');
+      const closed = Math.min(innerWidth - 2 * EDGE, preset()); spot = options.spot?.(state, closed) || null;
+      const room = spot?.room ?? innerWidth - 2 * EDGE, low = menu.hasCard && innerHeight < LOW && room >= (spot?.width || closed) * 2, whole = low && open;
+      const width = spot?.width || Math.min(whole ? Math.floor(room / 2) : room, open && wide() || closed), form = state + message + (spot?.at || '');
+      const set = (name, value) => { if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value); }, mark = (name, value) => { if (node.dataset[name] !== value) node.dataset[name] = value; };
+      mark('mode', now.uiTheme === 'light' || now.uiTheme === 'dark' ? now.uiTheme : dark.matches ? 'dark' : 'light'); mark('size', kept.get('size')); node.toggleAttribute('data-still', now.reduceMotion === true); node.toggleAttribute('data-marks', now.marks === true);
+      const moved = Boolean(was) && was !== form; was = form; if (moved) { node.dataset.moves = ''; clearTimeout(glide); glide = setTimeout(() => delete node.dataset.moves, GLIDE_MS); }
+      set('--w', width + 'px'); node.toggleAttribute('data-low', low);
+      side.hidden = !open || low || Boolean(spot?.width) || Math.min(widest(), room) <= preset(); if (side.getAttribute('aria-valuenow') !== String(width)) side.setAttribute('aria-valuenow', width);
+      const high = isTab() ? TAB.height : menu.height(), from = spot ? spot.top : edgeTop(), needs = whole ? innerHeight : spot ? Math.min(high, STAYS) : high;
+      const top = Math.max(Math.min(from, EDGE), Math.min(from, innerHeight - EDGE - needs)), wideOut = whole ? width * 2 : width;
+      const right = spot ? spot.right ?? innerWidth - spot.left - wideOut : isTab() ? 0 : EDGE, exact = !spot || spot.width && !whole;
+      set('--room', innerHeight - EDGE - top + 'px'); set('top', top + 'px'); set('right', (exact ? right : Math.max(EDGE, Math.min(right, innerWidth - EDGE - wideOut))) + 'px');
+      if (spot && !open && !message) options.placed?.(state, high);
+      return moved;
+    }
+    // An open menu nobody touches closes by itself, not before there was time to read a message in it.
+    function used() { clearTimeout(idle); const after = options.idle?.() ?? IDLE_MS; if (menu.isOpen && after) idle = setTimeout(() => menu.close(), menu.message ? Math.max(after, READ_MS) : after); }
+    const layout = () => { if (!frame && !gone) frame = requestAnimationFrame(() => { frame = 0; menu.settle(); }); };
+    // A constructed sheet also works where a site's rules forbid style elements. Where the browser doesn't take one, an element.
+    try { const sheet = new CSSStyleSheet(); sheet.replaceSync(ExpMenu.css); root.adoptedStyleSheets = [sheet]; } catch {}
+    root.append(unit); document.documentElement.append(host);
+    if (getComputedStyle(unit).position !== 'fixed') { const style = document.createElement('style'); style.textContent = ExpMenu.css; root.prepend(style); }
+    cleanups.push(hold(host));
+    on(window, 'resize', layout); on(dark, 'change', layout);
+    // A press outside closes the menu. It reaches the page as well: nothing is taken away from the site.
+    on(document, 'pointerdown', event => { if (menu.isOpen && !event.composedPath().includes(host)) menu.close(); }, true);
+    if (options.shortcut) on(window, 'keydown', event => { if (event.altKey && event.shiftKey && !event.repeat && event.key.toLowerCase() === options.shortcut) { event.preventDefault(); menu.toggle(); } });
+    for (const type of ['pointerdown', 'click', 'wheel', 'keydown', 'input', 'change']) on(unit, type, used, { passive: true });
+    // On the window's edge the closed menu can be moved along it, by hand or with Alt and the arrow keys.
+    on(unit, 'pointerdown', event => { if (!menu.isOpen && !spot && event.button === 0 && event.target.closest('.grip')) drag = { from: event.clientY, top: edgeTop(), to: 0 }; });
+    on(window, 'pointermove', event => { if (!drag || !drag.to && Math.abs(event.clientY - drag.from) < 5) return; drag.to = Math.max(1, drag.top + event.clientY - drag.from); shift = 0; layout(); }, true);
+    for (const type of ['pointerup', 'pointercancel']) on(window, type, () => {
+      if (!drag) return; const { to } = drag; drag = null; if (!to) return;
+      move(to); unit.dataset.moved = ''; setTimeout(() => delete unit.dataset.moved, 0);
+    }, true);
+    on(unit, 'click', event => { if (unit.hasAttribute('data-moved')) { event.stopPropagation(); event.preventDefault(); } }, true);
+    on(unit, 'keydown', event => { const by = { ArrowUp: -16, ArrowDown: 16 }[event.key]; if (!by || !event.altKey || menu.isOpen || spot) return; event.preventDefault(); move(edgeTop() + by); });
+    cleanups.push(ExpPlace.watch(clear));
+
+    menu.update(); clear();
+    const before = updates.installed();
+    if (before && options.settings().updateNotifications && ExpUpdates.later(options.loud || version, before)) versionNote('updated', `${name} Updated`, version, options.notes);
+    check(); sync?.start({ report, changed: () => { if (!gone) menu.update(); } });
+    return Object.freeze({ host, root, menu, layout, button, tell, changelog, check, open: menu.open, close: () => menu.close(), update: menu.update, get newer() { return update; },
+      destroy() { gone = true; sync?.stop(); cancelAnimationFrame(frame); for (const timer of [armed, idle, glide]) clearTimeout(timer); for (const undo of cleanups.splice(0)) undo(); host.remove(); } });
   }
   return Object.freeze({ mount });
-})();
-
-// Shared ExtraPotions menu categories, submenu behavior, reordering, and visibility.
-const ExpMenuArrangement = (() => {
-  const CATEGORY_ORDER = Object.freeze(['main', 'appearance', 'advanced', 'system']);
-  const CATEGORY_META = Object.freeze({
-    main: Object.freeze({ id: 'main', label: 'Main', order: 0 }),
-    appearance: Object.freeze({ id: 'appearance', label: 'Appearance', order: 1 }),
-    advanced: Object.freeze({ id: 'advanced', label: 'Advanced', order: 2 }),
-    system: Object.freeze({ id: 'system', label: 'System', order: 3 }),
-  });
-  const PRODUCT_SECTIONS = {"thread":{"main":["feed","read"],"appearance":["look"],"advanced":["filters","people"],"system":["system"]},"dropper":{"main":["drops","streams","campaigns","settings"],"appearance":["appearance"],"advanced":["advanced"],"system":["system"]},"ward":{"main":["protection","amazon","tools"],"appearance":["appearance"],"advanced":["advanced","patterns","advanced-amazon"],"system":["system"]}};
-  const GENERIC_SECTIONS = Object.freeze({
-    appearance: Object.freeze(['appearance', 'readability', 'style', 'highlight-style', 'look', 'theme', 'themes']),
-    advanced: Object.freeze(['advanced', 'effects', 'integrations', 'profiles', 'sites', 'language', 'patterns', 'routing', 'playback']),
-    system: Object.freeze(['system', 'settings', 'diagnostics', 'maintenance', 'recovery']),
-  });
-  const slug = value => String(value || '')
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  const categoryList = Object.freeze(CATEGORY_ORDER.map(id => CATEGORY_META[id]));
-
-  function categoryFor(productId, section = {}, index = 0) {
-    const product = slug(productId);
-    const key = slug(section.key || section.id || section.route);
-    const label = slug(section.label || section.name || section.title);
-    const tokens = new Set([key, label].filter(Boolean));
-    const profile = PRODUCT_SECTIONS[product] || {};
-    for (const category of CATEGORY_ORDER) {
-      const aliases = profile[category] || [];
-      if (aliases.some(alias => tokens.has(slug(alias)))) return category;
-    }
-    for (const category of ['system', 'appearance', 'advanced']) {
-      if (GENERIC_SECTIONS[category].some(alias => tokens.has(slug(alias)))) return category;
-    }
-    if (index === 0) return 'main';
-    return 'main';
-  }
-
-  function describe(productId, sections = []) {
-    const groups = new Map(CATEGORY_ORDER.map(id => [id, {
-      ...CATEGORY_META[id],
-      sections: [],
-    }]));
-    sections.forEach((section, index) => {
-      const category = categoryFor(productId, section, index);
-      groups.get(category).sections.push(section);
-    });
-    return CATEGORY_ORDER.map(id => groups.get(id)).filter(group => group.sections.length);
-  }
-
-  function createDisclosure({ document, label, category = 'advanced', key = '', contents = [], className = 'exp-system-card' } = {}) {
-    if (!document?.createElement) throw new Error('Menu disclosure requires a document');
-    const details = document.createElement('details');
-    details.className = className;
-    details.dataset.expMenuSubmenu = '1';
-    details.dataset.expMenuCategory = CATEGORY_META[category] ? category : 'advanced';
-    if (key) details.dataset.expMenuKey = slug(key);
-    details.open = false;
-    // Core created this submenu in its canonical collapsed state. Mark it initialized
-    // immediately so a later arrangement refresh cannot re-collapse a user-opened
-    // disclosure during the same interaction.
-    details.dataset.expMenuInitialized = '1';
-    const summary = document.createElement('summary');
-    summary.textContent = String(label || CATEGORY_META[category]?.label || 'Advanced');
-    details.append(summary, ...contents);
-    return details;
-  }
-
-  function collapseSubmenus(root) {
-    if (!root?.querySelectorAll) return;
-    for (const details of root.querySelectorAll('details[data-exp-menu-submenu]')) {
-      if (details.dataset.expMenuInitialized === '1') continue;
-      details.open = false;
-      details.dataset.expMenuInitialized = '1';
-    }
-  }
-
-  const css = `
-    [data-exp-menu-submenu]{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
-    [data-exp-menu-submenu]>summary{cursor:pointer}
-  `;
-
-  let tabSerial = 0;
-  const tabCss = `
-    [data-exp-submenu-tabs]{min-width:0;grid-column:1/-1}
-    .exp-submenu-home,.exp-submenu-detail{min-width:0;max-width:100%}
-    .exp-submenu-home[hidden],.exp-submenu-detail[hidden]{display:none!important}
-    .exp-submenu-nav{display:grid;min-width:0}
-    .exp-submenu-home>.exp-submenu-tabpanel+.exp-submenu-nav{margin-top:8px;border-top:1px solid var(--theme-line)}
-    .exp-submenu-row{display:grid;grid-template-columns:minmax(0,1fr) 14px;align-items:center;gap:10px;width:100%;min-width:0;min-height:40px;margin:0!important;padding:8px 2px!important;text-align:left;font:600 var(--exp-font-size-body,13px)/1.4 "Segoe UI",system-ui,sans-serif!important;color:var(--theme-text);background:transparent!important;border:0!important;border-top:1px solid var(--theme-line)!important;border-radius:0!important;box-shadow:none!important;cursor:pointer;overflow-wrap:anywhere}
-    .exp-submenu-nav>.exp-submenu-row:first-child{border-top:0!important}
-    .exp-submenu-row:hover>span{color:var(--theme-accent)}
-    .exp-submenu-row>svg,.exp-submenu-back>svg{width:14px;height:14px;color:var(--theme-muted);flex:none}
-    .exp-submenu-back{display:flex;align-items:center;gap:6px;min-height:36px;margin:0!important;padding:4px 4px 4px 0!important;font:600 var(--exp-font-size-body,13px)/1.4 "Segoe UI",system-ui,sans-serif!important;color:var(--theme-muted);background:transparent!important;border:0!important;box-shadow:none!important;cursor:pointer}
-    .exp-submenu-back:hover{color:var(--theme-text)}
-    .exp-submenu-title{margin:2px 0 8px;font:700 14px/1.35 "Segoe UI",system-ui,sans-serif;color:var(--theme-text);overflow-wrap:anywhere}
-    .exp-submenu-row:focus-visible,.exp-submenu-back:focus-visible{outline:2px solid var(--theme-accent2,var(--theme-accent));outline-offset:2px}
-    .exp-submenu-tabpanel{min-width:0;max-width:100%}
-    .exp-submenu-tabpanel[hidden]{display:none!important}
-    .exp-submenu-tabpanel>[data-exp-tab-item]{margin-top:0!important}
-    .exp-submenu-tabpanel>details[data-exp-tab-item]{border:0!important;padding:0!important;background:transparent!important}
-    .exp-submenu-tabpanel>details[data-exp-tab-item]>summary{display:none!important}
-    @media(pointer:coarse){.exp-submenu-row,.exp-submenu-back{min-height:44px}}
-  `;
-  const chevron = (document, back) => {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 16 16');svg.setAttribute('aria-hidden', 'true');svg.setAttribute('focusable', 'false');
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    line.setAttribute('d', back ? 'M10 3 5 8l5 5' : 'm6 3 5 5-5 5');line.setAttribute('fill', 'none');line.setAttribute('stroke', 'currentColor');line.setAttribute('stroke-width', '1.8');line.setAttribute('stroke-linecap', 'round');line.setAttribute('stroke-linejoin', 'round');
-    svg.append(line);return svg;
-  };
-  const shortLabels = Object.freeze({
-    'highlight-style':'Style', 'menu-preferences':'Menu', 'settings-transfer':'Transfer',
-    'effects-and-integrations':'Effects', 'profiles-and-sites':'Profiles', 'page-tools':'Page',
-    'retailer-modules':'Retailers', 'protection-review':'Review', 'page-activity':'Activity',
-  });
-  function tabLabel(node) {
-    // Existing primary sections stay together in Overview. Only submenu
-    // disclosures become tabs; status chips and inline explanations stay local.
-    if(node.tagName!=='DETAILS'||node.matches('.eligibility-chip,[data-shift-appearance-explanation]'))return null;
-    const title = node.querySelector(':scope>summary,:scope>h3,:scope>h2');
-    const label = (title?.querySelector('.campaign-manager-title')||title)?.textContent.trim();
-    if (!label) return null;
-    return shortLabels[slug(label)] || label;
-  }
-  function mountTabs({panel,id,onChange=()=>{}}) {
-    // The approved menu keeps original disclosures inline, with no secondary navigation.
-    if(panel.matches('[data-exp-menu-layout="lean"]'))return {update(){},destroy(){}};
-    const document=panel.ownerDocument,view=document.defaultView;
-    const style=document.createElement('style');style.textContent=tabCss;
-    const styleRoot=panel.getRootNode();
-    (styleRoot instanceof view.ShadowRoot?styleRoot:(document.head||document.documentElement)).append(style);
-    const mounted=new Map(),selection=new Map();let disposed=false,queued=false;
-    function groupsFor(container) {
-      const groups=new Map(),home=[];
-      const add=(label,node)=>{if(!groups.has(label))groups.set(label,[]);groups.get(label).push(node);};
-      const stream=id==='dropper'&&container.id==='tdh-streams-body';
-      const drops=id==='dropper'&&container.id==='tdh-drops-body';
-      const retailer=id==='ward'&&container.id==='exp-ward-view-tools';
-      for(const node of [...container.children]) {
-        if(node.matches('style,script,[data-exp-submenu-tabs],.badge-only-progress-slot'))continue;
-        // Everyday controls stay on the home view; each submenu disclosure becomes
-        // a row that opens its own detail view.
-        if(drops&&node.id==='tdh-open-campaigns'){home.push(node);continue;}
-        let label=tabLabel(node);
-        // System status stays open on the home view so recovery actions remain in sight.
-        if(!label||(id!=='dropper'&&node.matches('[data-exp-system-item="status"]'))){home.push(node);continue;}
-        if(stream){
-          const key=slug(node.querySelector(':scope>summary')?.textContent);
-          label=key==='playback-options'?'Playback':key==='notifications'?'Alerts':node.id==='tdh-routing-history-panel'||['routing-and-backup','interruption-rules','why-did-it-switch'].includes(key)?'Routing':label;
-        } else if(drops){
-          label=node.id==='tdh-open-campaigns'?'Campaigns':node.id==='tdh-claim-history-panel'?'History':label;
-        } else if(retailer){
-          label=label.startsWith('Advanced ')?'Patterns':['Page','Transfer'].includes(label)?'Tools':label;
-        }
-        add(label,node);
-      }
-      const order=stream?['Stream Health','Playback','Routing','Alerts']:drops?['Campaigns','History']:retailer?['Seller Clarity','Coverage','Retailers','Patterns','Tools']:['Page'];
-      const rows=[...new Set([...order,...groups.keys()])].filter(label=>groups.has(label)).map(label=>({label,nodes:groups.get(label)}));
-      return {home,rows};
-    }
-    function mountContainer(container,key) {
-      const {home,rows}=groupsFor(container);if(!rows.length||rows.length+(home.length?1:0)<2)return false;
-      const original=[...container.childNodes];
-      const root=document.createElement('div');root.dataset.expSubmenuTabs='1';
-      const homeView=document.createElement('div');homeView.className='exp-submenu-home';
-      const nav=document.createElement('div');nav.className='exp-submenu-nav';
-      const detail=document.createElement('div');detail.className='exp-submenu-detail';
-      const backButton=document.createElement('button');backButton.type='button';backButton.className='exp-submenu-back';backButton.append(chevron(document,true),'Back');
-      const title=document.createElement('div');title.className='exp-submenu-title';title.setAttribute('role','heading');title.setAttribute('aria-level','3');
-      detail.append(backButton,title);
-      const panel=label=>{const body=document.createElement('div');body.id='exp-submenu-panel-'+(++tabSerial);body.className='exp-submenu-tabpanel';body.setAttribute('role','region');body.setAttribute('aria-label',label+' settings');return body;};
-      const homePanel=panel('Overview'),navRows=[],panels=[],detailsState=new Map();
-      for(const node of home){if(tabLabel(node)){node.dataset.expTabItem='1';detailsState.set(node,node.open);}homePanel.append(node);}
-      // Back owns the home panel so a product can reveal any control by clicking
-      // the element whose aria-controls names the panel that holds it.
-      backButton.setAttribute('aria-controls',homePanel.id);
-      homeView.append(...(home.length?[homePanel,nav]:[nav]));
-      for(const {label,nodes} of rows){
-        const body=panel(label),button=document.createElement('button'),text=document.createElement('span');
-        button.type='button';button.className='exp-submenu-row';button.setAttribute('aria-controls',body.id);button.setAttribute('aria-expanded','false');
-        text.textContent=label;button.append(text,chevron(document,false));
-        for(const node of nodes){node.dataset.expTabItem='1';detailsState.set(node,node.open);body.append(node);}
-        body.hidden=true;navRows.push(button);panels.push(body);nav.append(button);detail.append(body);
-      }
-      root.append(homeView,detail);
-      let active=-1;
-      function show(index,focus=null){
-        active=index;selection.set(key,index<0?null:rows[index].label);
-        homeView.hidden=index>=0;detail.hidden=index<0;
-        panels.forEach((body,i)=>{body.hidden=i!==index;navRows[i].setAttribute('aria-expanded',String(i===index));});
-        title.textContent=index<0?'':rows[index].label;
-        syncOpen();
-        focus?.focus();onChange();
-      }
-      function syncOpen(){const visible=container.getClientRects().length>0&&!container.closest('[hidden],.fl-tool-hidden')&&view.getComputedStyle(container).visibility!=='hidden';[homePanel,...panels].forEach(body=>{const shown=body===homePanel?!homeView.hidden:!body.hidden;for(const node of body.children)if(detailsState.has(node)){const open=visible&&shown;if(node.open!==open)node.open=open;}});}
-      function goBack(){const from=navRows[active];show(-1,from);}
-      function click(event){
-        const button=event.target.closest('button');
-        if(button===backButton){if(active>=0)goBack();return;}
-        const index=navRows.indexOf(button);if(index>=0)show(index,backButton);
-      }
-      function keydown(event){
-        if(event.key!=='Escape'||active<0||event.defaultPrevented||event.target.closest?.('select'))return;
-        // Leave the detail view instead of letting the menu's own Escape close it.
-        event.preventDefault();event.stopPropagation();goBack();
-      }
-      root.addEventListener('click',click);root.addEventListener('keydown',keydown);
-      const progressSlot=container.querySelector(':scope>.badge-only-progress-slot');
-      container.replaceChildren(...(progressSlot?[progressSlot,root]:[root]));
-      show(rows.findIndex(row=>row.label===selection.get(key)));
-      mounted.set(container,{root,syncOpen,destroy(restore){root.removeEventListener('click',click);root.removeEventListener('keydown',keydown);for(const node of detailsState.keys())delete node.dataset.expTabItem;if(restore){for(const [node,open]of detailsState)node.open=open;container.replaceChildren(...original);}}});
-      return true;
-    }
-    function update(){
-      if(disposed)return;
-      for(const [container,controller]of mounted)if(!panel.contains(container)||controller.root.parentElement!==container){controller.destroy(false);mounted.delete(container);}
-      for(const container of panel.querySelectorAll('.fl-tool-body,.route-body,[data-exp-product-system]')){
-        // System's grouped contents own their tabs rather than its outer wrapper.
-        if(container.querySelector(':scope>[data-exp-product-system]')||mounted.has(container))continue;
-        const key=container.id||container.dataset.expProductSystem||container.closest('section')?.querySelector('.fl-tool-title')?.textContent||'submenu';
-        mountContainer(container,key);
-      }
-      for(const controller of mounted.values())controller.syncOpen();
-    }
-    const observer=new view.MutationObserver(()=>{if(!queued&&!disposed){queued=true;queueMicrotask(()=>{queued=false;update();});}});
-    update();observer.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','aria-expanded']});
-    return {update,destroy(){disposed=true;observer.disconnect();for(const [container,controller]of mounted)controller.destroy(controller.root.parentElement===container);mounted.clear();selection.clear();style.remove();}};
-  }
-
-  // Tags each menu section with its category and keeps sections in category
-  // order (Main, Appearance, Advanced, System). Sections keep their own order
-  // inside a category; there is nothing for the user to arrange or hide.
-  function mount({ panel, id, onChange = () => {} }) {
-    const document = panel.ownerDocument, view = document.defaultView;
-    collapseSubmenus(panel);
-    const entries = [...panel.querySelectorAll(':scope .fl-tool-panel')].filter(section => section.parentElement === panel || section.parentElement?.closest('.fl-tool-panel') === null).map(section => {
-      const header = section.querySelector(':scope>.fl-tool-header');
-      const body = section.querySelector(':scope>.fl-tool-body');
-      if (!header || !body) return null;
-      const label = (header.querySelector('.fl-tool-title') || header).textContent.replace(/[▸▾›]/g, '').trim();
-      const key = header.dataset.route || header.dataset.section || header.dataset.panel || body.id;
-      return { section, header, body, label, key };
-    }).filter(entry => entry?.key);
-    // Compact menus retain the product's native inline disclosures and lazy toggle handlers.
-    const tabs={update(){},destroy(){}};
-    const none = { update() { collapseSubmenus(panel);tabs.update(); }, select() {}, describe: () => [], destroy() {tabs.destroy();} };
-    if (entries.length < 2) return none;
-    const parent = entries[0].section.parentElement;
-    if (entries.some(entry => entry.section.parentElement !== parent)) return none;
-    entries.forEach((entry, index) => {
-      entry.category = categoryFor(id, entry, index);
-      entry.section.dataset.expMenuCategory = entry.category;
-    });
-    const style = document.createElement('style'); style.textContent = css;
-    const styleRoot = panel.getRootNode();
-    (styleRoot instanceof view.ShadowRoot ? styleRoot : (document.head || document.documentElement)).append(style);
-    // Keep feature sections together, followed by the shared Look/System utilities.
-    const nativeUtilities=panel.matches('[data-exp-menu-layout="lean"]');
-    const rank = entry => nativeUtilities ? entry.category==='system'?3:/^(look|appearance)$/i.test(entry.label)?2:0 : CATEGORY_ORDER.indexOf(entry.category);
-    const desired = [...entries].sort((a, b) => rank(a) - rank(b));
-    function apply() {
-      const present = entries.filter(entry => entry.section.parentElement === parent);
-      const wanted = desired.filter(entry => present.includes(entry));
-      const current = [...parent.children].filter(node => wanted.some(entry => entry.section === node));
-      const after = current.length ? current.at(-1).nextSibling : null;
-      for (const entry of wanted) parent.insertBefore(entry.section, after);
-      onChange();
-    }
-    apply();
-    const sectionTabs = ExpMenuTabs.mount({ panel, id, entries: desired });
-    return {
-      update() { collapseSubmenus(panel); tabs.update(); sectionTabs.update(); },
-      select: key => sectionTabs.select(key),
-      describe: () => describe(id, entries.map(({ key, label, category }) => ({ key, label, category }))),
-      destroy() {
-        sectionTabs.destroy();
-        tabs.destroy();
-        style.remove();
-        entries.forEach(entry => { delete entry.section.dataset.expMenuCategory; });
-      }
-    };
-  }
-
-  return Object.freeze({
-    categories: categoryList,
-    categoryFor,
-    describe,
-    createDisclosure,
-    collapseSubmenus,
-    mount,
-    mountTabs,
-  });
-})();
-
-/* Plain health facts and safe, product-owned actions. */
-const ExpHealthSummary = (() => {
-  const labels = Object.freeze({working:'Working',waiting:'Waiting',paused:'Paused',attention:'Needs Attention'});
-  function normalizeHealth(value) {
-    const valid = value && Object.hasOwn(labels, value.state);
-    const state = valid ? value.state : 'waiting';
-    const checkedAt = Number(value?.checkedAt);
-    return {state,label:labels[state],reason:valid && typeof value.reason === 'string' ? value.reason.slice(0,500) : 'Status information is not available yet.',
-      checkedAt:Number.isFinite(checkedAt) && checkedAt > 0 ? checkedAt : null,
-      action:valid && typeof value.action?.label === 'string' && typeof value.action.run === 'function' ? {label:value.action.label.slice(0,80),run:value.action.run} : null};
-  }
-  function createHealthControls(getHealth, notify = () => {}) {
-    const element=document.createElement('section');element.className='exp-health';element.dataset.expHealth='1';
-    element.style.cssText='margin:0 0 10px;padding:8px;border:1px solid var(--theme-line);border-radius:7px;background:var(--theme-inset);min-width:0;overflow-wrap:anywhere';
-    const state=document.createElement('strong'),reason=document.createElement('p'),checked=document.createElement('small'),action=document.createElement('button');
-    state.dataset.expHealthState='1';reason.dataset.expHealthReason='1';reason.style.cssText='margin:5px 0;line-height:1.4';checked.style.cssText='display:block;margin-bottom:4px';
-    action.type='button';action.className='life-btn action';action.hidden=true;
-    element.append(state,reason,action);
-    let generation=0,disposed=false,pending=false,current=null;
-    function render(value) {current=normalizeHealth(value);state.textContent=current.label;reason.textContent=current.reason;reason.hidden=current.state==='working';element.dataset.state=current.state;action.textContent=current.action?.label||'';action.hidden=!current.action;action.disabled=pending;}
-    async function refresh() {
-      if(disposed)return;const ticket=++generation;
-      try {const value=await getHealth();if(!disposed&&ticket===generation)render(value);}
-      catch {if(!disposed&&ticket===generation)render(null);}
-    }
-    const click=async()=>{
-      if(disposed||pending||!current?.action)return;
-      const run=current.action.run;pending=true;action.disabled=true;
-      try {await run();}catch {if(!disposed)notify('The recovery action did not complete. Open diagnostics for details.');}
-      finally {pending=false;if(!disposed){action.disabled=false;await refresh();}}
-    };
-    element.refreshHealth=refresh;state.setAttribute('role','status');
-    action.addEventListener('click',click);render(null);refresh();
-    return {element,refresh,dispose(){disposed=true;++generation;action.removeEventListener('click',click);}};
-  }
-  return Object.freeze({normalizeHealth,createHealthControls});
-})();
-
-/* Feature/context isolation and bounded single-flight recovery. */
-const ExpRecoveryControl = (() => {
-  function createRecoveryGuard({limit=3,windowMs=120000,now=Date.now}={}) {
-    const contexts=new Map();let disposed=false;
-    const record=(feature,context)=>{let features=contexts.get(context);if(!features){features=new Map();contexts.set(context,features);}let value=features.get(feature);if(!value){value={times:[],suspended:false,retryPending:false,lastFailureAt:null};features.set(feature,value);}return value;};
-    const view=value=>({suspended:value.suspended,consecutiveFailures:value.times.length,retryPending:value.retryPending,lastFailureAt:value.lastFailureAt});
-    function failed(feature,context){const value=record(feature,context),time=now();value.times=value.times.filter(at=>time-at<=windowMs);value.times.push(time);value.times=value.times.slice(-limit);value.lastFailureAt=time;if(value.times.length>=limit)value.suspended=true;return view(value);}
-    function succeeded(feature,context){const value=record(feature,context);value.times=[];value.suspended=false;return view(value);}
-    async function retry(feature,context,run){
-      if(disposed||typeof run!=='function')return false;const value=record(feature,context);if(value.retryPending)return false;value.retryPending=true;
-      const isCurrent=()=>!disposed&&contexts.get(context)?.get(feature)===value;
-      try {const result=await run();if(!isCurrent()||result===false)return false;succeeded(feature,context);return true;}
-      catch(error){if(isCurrent())failed(feature,context);throw error;}
-      finally {value.retryPending=false;}
-    }
-    return Object.freeze({failed,succeeded,snapshot:(feature,context)=>view(record(feature,context)),retry,clearContext:context=>contexts.delete(context),dispose(){disposed=true;contexts.clear();}});
-  }
-  return Object.freeze({createRecoveryGuard});
-})();
-
-// Approved dense web menu. Product engines, palettes and original control nodes stay owned by products.
-const ExpMenuLayout = (() => {
-  const S=':host :is(#tdh-tools-dock,[data-exp-menu-layout="lean"])[data-exp-menu-layout="lean"]';
-  const C=S+' .exp-menu-content';
-  const css=`
-    ${S}{box-sizing:border-box!important;padding:0!important;border:1px solid color-mix(in srgb,var(--theme-text) 18%,transparent)!important;border-radius:12px!important;background:var(--theme-bg)!important;background-image:none!important;box-shadow:0 16px 40px #0004!important;color:var(--theme-text)!important;font:400 13px/1.4 "Segoe UI",system-ui,sans-serif!important;text-align:start!important;letter-spacing:0!important;transition:none!important;overflow:hidden!important;max-height:calc(100dvh - 16px)!important;height:auto!important;flex-direction:column!important}
-    ${S}.fl-rail-open:not([hidden]){display:flex!important}
-    ${S} *{box-sizing:border-box}
-    ${S} .menu-head{display:flex!important;align-items:center!important;gap:4px!important;width:100%!important;min-height:48px!important;margin:0!important;padding:2px 4px 2px 10px!important;border:0!important;border-bottom:1px solid color-mix(in srgb,var(--theme-text) 8%,transparent)!important;background:color-mix(in srgb,var(--theme-panel) 60%,var(--theme-bg))!important;flex:none!important}
-    ${S} .header-brand{display:flex!important;align-items:center!important;gap:7px!important;flex:1!important;min-width:0!important}
-    ${S} .header-icon{flex:0 0 24px!important;width:24px!important;height:26px!important;border:0!important;background:transparent!important;overflow:hidden!important}
-    ${S} .header-icon .menu-icon{width:24px!important;height:26px!important;object-fit:contain!important}
-    ${S} .header-copy{min-width:0!important;overflow:visible!important}
-    ${S} .header-title-row{display:flex!important;align-items:center!important;gap:0!important;flex-wrap:wrap!important}
-    ${S} :is(.header-title-row h2,[data-exp-part=title],#tdh-rail-title){margin:0!important;font-size:14px!important;font-weight:600!important;line-height:1.2!important}
-    ${S} :is([data-exp-part=subtitle],#tdh-rail-subtitle,.header-divider,.exp-menu-tagline){display:none!important}
-    ${S} .header-actions{display:flex!important;align-items:center!important;gap:0!important;flex:none!important}
-    ${S} :is(.support-button,[data-exp-part=close],[data-exp-part=version],#tdh-header-version,#tdh-rail-close){display:grid!important;place-items:center!important;flex:none!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;margin:0 1px!important;padding:0!important;border:0!important;border-radius:6px!important;background:transparent!important;color:var(--theme-muted)!important;box-shadow:none!important}
-    ${S} :is(.support-button,[data-exp-part=close],[data-exp-part=version],#tdh-header-version,#tdh-rail-close):hover{background:color-mix(in srgb,var(--theme-text) 9%,transparent)!important;color:var(--theme-text)!important}
-    @media(pointer:coarse){${S} :is(.support-button,[data-exp-part=close],[data-exp-part=version],#tdh-header-version,#tdh-rail-close){width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}}
-    ${S} :is([data-exp-part=version],#tdh-header-version){position:relative!important;display:block!important;font-size:13px!important;line-height:1.4!important}
-    ${S} .exp-changelog-icon{display:block;position:absolute;inset:0;margin:auto;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7}
-    ${S} [data-exp-part=status]{font-size:12px!important;margin-top:2px!important}
-    ${S}>nav{padding:0!important;margin:0!important}
-    ${S} .exp-section-icon{display:block!important;width:15px!important;height:15px!important;flex:none!important;transform:none!important;background:none!important;color:var(--theme-accent)!important}
-    ${S} .exp-section-icon svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7}
-    ${C}{display:flex!important;flex-direction:column!important;gap:6px!important;padding:8px!important;min-width:0!important;min-height:0!important;max-height:calc(100dvh - 72px)!important;overflow:auto!important;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--theme-text) 25%,transparent) transparent;background:var(--theme-bg)!important}
-    /* Filing cabinet: each section is a drawer; its header is the drawer front with a finger pull on the right. */
-    ${C} .fl-tool-panel{flex:none!important;margin:0!important;padding:0!important;border:1px solid color-mix(in srgb,var(--theme-line) 40%,transparent)!important;border-radius:8px!important;background:var(--theme-panel)!important;box-shadow:none!important;overflow:clip!important;min-width:0!important}
-    ${C} .fl-tool-panel>.fl-tool-header{position:relative!important;display:flex!important;align-items:center!important;gap:8px!important;width:100%!important;min-height:38px!important;margin:0!important;padding:8px 46px 8px 10px!important;border:0!important;border-radius:0!important;background:var(--theme-panel)!important;color:var(--theme-text)!important;font:600 13px/1.3 "Segoe UI",system-ui,sans-serif!important;text-align:start!important;box-shadow:none!important;cursor:pointer}
-    ${C} .fl-tool-panel>.fl-tool-header::after{content:'';position:absolute;right:9px;top:50%;width:28px;height:14px;transform:translateY(-50%);border-radius:7px 7px 4px 4px;background:var(--theme-inset);box-shadow:inset 0 2px 3px #0004}
-    ${C} .fl-tool-panel>.fl-tool-header :is(.fl-tool-chevron,.chevron){display:none!important}
-    /* Where the header is not itself a button (Dropper), its chevron button stays the keyboard control, stretched invisibly across the front. */
-    ${C} .fl-tool-panel>.fl-tool-header:not(button)>button.fl-tool-chevron{display:block!important;position:absolute!important;inset:0!important;z-index:1!important;width:auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:transparent!important;font-size:0!important;box-shadow:none!important;cursor:pointer}
-    ${C} .fl-tool-panel>.fl-tool-header:not(button)>button.fl-tool-chevron:focus-visible{outline:2px solid var(--theme-focus,var(--theme-accent))!important;outline-offset:-2px!important}
-    ${C} .fl-tool-panel>.fl-tool-header .fl-tool-title{flex:1;min-width:0;font:inherit!important;color:inherit!important}
-    ${C} .fl-tool-panel>.fl-tool-header[aria-expanded=true]{position:sticky!important;top:-8px;z-index:2;color:var(--theme-accent)!important;border-bottom:1px solid color-mix(in srgb,var(--theme-line) 30%,transparent)!important;box-shadow:0 2px 4px -2px #0004!important}
-    ${C} .fl-tool-panel>.fl-tool-header[aria-expanded=true]::after{background:color-mix(in srgb,var(--theme-accent) 22%,var(--theme-inset))}
-    ${C} :is(.route-body,.fl-tool-body){margin:0!important;padding:7px!important;border:0!important;border-radius:0!important;min-width:0!important;background:var(--theme-inset)!important;box-shadow:inset 0 4px 6px -3px #0003!important}
-    ${C} :is(.route-body,.fl-tool-body):is([hidden],.fl-tool-hidden){display:none!important}
-    ${C} :is(.exp-settings-group,.section,.group){min-width:0!important;border:0!important;border-radius:7px!important;margin:0 0 6px!important;padding:0!important;background:var(--theme-panel)!important;box-shadow:none!important;overflow:hidden}
-    ${C} :is(.route-body,.fl-tool-body)>:last-child{margin-bottom:0!important}
-    /* An inner group is a smaller drawer inside the open one. */
-    ${C} details{min-width:0!important;margin:0 0 6px!important;padding:0!important;border:1px solid color-mix(in srgb,var(--theme-line) 40%,transparent)!important;border-radius:7px!important;background:var(--theme-panel)!important;box-shadow:none!important;overflow:clip}
-    ${C} details[open]>:not(summary){margin-inline:7px}
-    ${C} details[open]>:not(summary):first-of-type{margin-top:7px}
-    ${C} details[open]{padding-bottom:7px!important;background:color-mix(in srgb,var(--theme-inset) 60%,var(--theme-panel))!important}
-    ${C} :is(.row,.mini-row,.fl-switch,.setting-row){display:flex!important;align-items:center!important;min-width:0!important;min-height:26px!important;gap:4px!important;padding:2px 8px!important;margin:0!important;border:0!important;border-bottom:1px solid color-mix(in srgb,var(--theme-text) 8%,transparent)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:13px!important;line-height:1.4!important}
-    ${C} :is(.row,.mini-row,.fl-switch,.setting-row):last-child{border-bottom:0!important}
-    ${C} :is(.copy,.row-copy,.fl-switch-text,.setting-row>span,.mini-row>span){flex:1;min-width:0!important}
-    ${C} :is(.label,.setting-label,.fl-switch-text,.copy>strong,.row-copy>strong,.mini-row>span,.row>span){font-size:13px!important;line-height:1.4!important;font-weight:400!important;white-space:normal!important;overflow-wrap:break-word!important}
-    ${C} :is(.copy>.help,.row-copy>small,.row-help,.setting-help){display:none!important}
-    ${C} :is(.row,.mini-row,.setting-row):has(>.exp-native-popup),${C} :is(.row,.mini-row,.setting-row):has(>input:not([type=range])){display:grid!important;grid-template-columns:minmax(0,1fr) fit-content(58%)!important;gap:4px!important}
-    ${C} :is(button,input,select,textarea){font-family:inherit!important;font-size:13px!important;line-height:1.4!important;max-width:100%!important;min-width:0!important;color:var(--theme-text)!important;box-shadow:none!important}
-    ${C} button:not([role=switch]),${C} :is(input:not([type=range]),textarea){min-height:26px!important;height:auto!important;margin:0!important;padding:2px 8px!important;border:1px solid color-mix(in srgb,var(--theme-text) 23%,transparent)!important;border-radius:6px!important;background:color-mix(in srgb,var(--theme-text) 7%,var(--theme-panel))!important;font-weight:400!important;white-space:normal!important;text-align:center!important}
-    ${C} :is(input:not([type=range]),textarea){width:100%!important;text-align:start!important}
-    ${C} button[aria-pressed=true]{border-color:${expChosenStyle().border}!important;background:${expChosenStyle().fill}!important}
-    ${C} button[role=switch]{position:relative!important;flex:0 0 34px!important;width:34px!important;min-width:34px!important;max-width:34px!important;height:24px!important;min-height:24px!important;max-height:24px!important;padding:0!important;border:0!important;border-radius:4px!important;background:transparent!important;box-shadow:none!important}
-    ${C} button[role=switch]::before{content:'';position:absolute;inset:4px 1px;border:0!important;border-radius:4px!important;background:color-mix(in srgb,var(--theme-text) 18%,var(--theme-panel))!important}
-    ${C} button[role=switch]::after{content:'';position:absolute!important;top:6px!important;left:3px!important;width:12px!important;height:12px!important;border:0!important;border-radius:2px!important;background:var(--theme-text)!important;transform:none!important}
-    ${C} button[role=switch][aria-checked=true]::before{background:var(--theme-accent2)!important}
-    ${C} button[role=switch][aria-checked=true]::after{left:19px!important;background:var(--theme-bg)!important}
-    ${C} button[role=switch]>span{display:none!important}
-    @media(pointer:coarse){${C} button[role=switch]{flex-basis:46px!important;width:46px!important;min-width:46px!important;max-width:46px!important;height:36px!important;min-height:36px!important;max-height:36px!important}${C} button[role=switch]::after{top:8px!important;left:5px!important;width:20px!important;height:20px!important;border-radius:3px!important}${C} button[role=switch][aria-checked=true]::after{left:21px!important}${C} :is(input:not([type=range]):not([type=color]),textarea,select){font-size:16px!important}}
-    ${C} .mini-row:has(#tdh-switch-policy){grid-template-columns:minmax(0,1fr) fit-content(70%)!important}
-    ${C} .exp-native-popup{position:relative!important;display:block!important;min-width:0!important;width:100%!important;max-width:100%!important;border-radius:6px!important;flex:none!important}
-    ${C} .exp-native-popup>select{position:absolute!important;inset:0!important;opacity:0!important;width:100%!important;height:100%!important;min-height:0!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important;z-index:1;cursor:pointer}
-    ${C} .exp-select-face{position:relative;display:block;align-content:center;min-height:26px;width:auto;padding:2px 22px 2px 4px;font-size:13px!important;line-height:1.4!important;white-space:normal!important;overflow-wrap:anywhere!important;color:var(--theme-text)!important;pointer-events:none}
-    ${C} .exp-select-face::after{content:'';position:absolute;right:6px;top:calc(50% - 5px);width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
-    ${C} .exp-native-popup:focus-within{outline:2px solid var(--theme-focus,var(--theme-accent2));outline-offset:1px}
-    ${C} .exp-native-popup:has(select:disabled){opacity:.45}
-    ${C} option{background:var(--theme-panel)!important;color:var(--theme-text)!important}
-    ${C} details>summary{position:relative!important;display:flex!important;align-items:center!important;gap:4px!important;min-height:32px!important;padding:6px 40px 6px 9px!important;margin:0!important;font-size:12.5px!important;line-height:1.4!important;font-weight:600!important;list-style:none!important;background:var(--theme-panel)!important;color:var(--theme-text)!important;cursor:pointer}
-    ${C} details>summary::-webkit-details-marker{display:none}
-    ${C} details>summary::before{display:none!important}
-    ${C} details>summary::after{content:'';position:absolute;right:8px;top:50%;width:22px;height:11px;transform:translateY(-50%);border-radius:6px 6px 3px 3px;background:var(--theme-inset);box-shadow:inset 0 2px 3px #0004}
-    ${C} details[open]>summary{color:var(--theme-accent)!important;border-bottom:1px solid color-mix(in srgb,var(--theme-line) 30%,transparent)!important}
-    ${C} details[open]>summary::after{background:color-mix(in srgb,var(--theme-accent) 22%,var(--theme-inset))}
-    ${C} details>summary:has(>.campaign-manager-title),${C} details>summary:has(>#tdh-eligibility-summary){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;column-gap:4px!important;row-gap:0!important;align-items:center!important}
-    ${C} details>summary>:is(.campaign-manager-title,#tdh-eligibility-summary){grid-column:1!important;grid-row:1!important}
-    ${C} details>summary>:is(.campaign-manager-summary,.eligibility-checklist-count,.unclaimed-badge){grid-column:1!important;justify-self:start!important;text-align:left!important}
-    ${C} details>summary:is(:has(>.campaign-manager-title),:has(>#tdh-eligibility-summary))::after{grid-column:2!important;grid-row:1/span 3!important;align-self:center!important;margin-left:0!important}
-    ${C} details .exp-settings-group{margin:0!important;background:transparent!important}
-    ${C} :is(.actions,.button-grid,.action-pair,.settings-transfer,.rc-menu-actions,.profile-actions){display:flex!important;gap:4px!important;flex-wrap:wrap!important;padding:4px 8px!important;margin:0!important}
-    ${C} :is(.actions,.button-grid,.action-pair)>*{flex:1;min-width:0}
-    ${C} :is(h2,h3){font-size:13px!important;line-height:1.4!important;margin:0!important;padding:8px 8px 2px!important;color:var(--theme-text)!important}
-    ${C} :is(p,.empty,.note){font-size:13px!important;line-height:1.5!important;white-space:normal!important;overflow-wrap:anywhere!important;margin:6px 0!important;padding-inline:8px!important;color:var(--theme-text)!important}
-    ${C} :is(form,.identity,.exp-health){padding:8px!important;gap:4px!important}
-    ${C} form label:has(>.exp-native-popup){display:grid!important;grid-template-columns:minmax(0,1fr) fit-content(58%)!important;gap:4px!important;align-items:center!important}
-    ${C} :is(.row,.mini-row,.setting-row):has(>input[type=number]){grid-template-columns:minmax(0,1fr) 64px!important}
-    ${C} :is(.row,.mini-row,.setting-row):has(>input:not([type=number],[type=range],[type=time],[type=color],[hidden])){grid-template-columns:minmax(0,1fr)!important}
-    ${C} .action-stack{flex-direction:column!important;align-items:stretch!important}
-    ${C} .action-stack>*{width:100%!important}
-    ${C} .exp-native-popup:has(select[data-exp-full-width]){width:100%!important}
-    ${C} .queue-switches{display:block!important}
-    ${C} [data-exp-system-item=support] .action-pair{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;align-items:center!important;gap:4px!important;padding:4px 0 4px 8px!important}
-    ${C} [data-exp-system-item=support] .action-pair>button{flex:none!important;padding:2px 10px!important;overflow-wrap:normal!important;word-break:normal!important}
-    ${C} [data-exp-system-report]{display:block!important;width:100%!important;text-align:center!important;justify-content:center!important}
-    ${C} [data-exp-system-item=preferences]{margin-top:8px!important}
-    ${C} [data-exp-system-item=reset]{margin-top:12px!important;padding-top:0!important}
-    ${C} [data-exp-system-item=reset]>button{display:block!important;width:100%!important;min-height:32px!important;padding:4px 8px!important;background:transparent!important;color:color-mix(in srgb,#d0222d 60%,var(--theme-text))!important;border:1px solid color-mix(in srgb,#d0222d 50%,transparent)!important}
-    ${C} [data-exp-system-item=reset]>button[data-exp-reset-armed]{background:#b4232a!important;color:#fff!important;border-color:#971b21!important}
-    ${C} [data-exp-diagnostics-label]{flex:none!important;font-size:13px!important;line-height:1.4!important;color:var(--theme-text)!important}
-    ${C} [data-exp-system-item=reset]>p:empty{display:none!important}
-    ${C} .setting-row:has(>input[aria-label="Content width (px)"]),${C} .setting-row:has(select[aria-label=Names]){grid-template-columns:minmax(0,1fr) 56px!important}
-    ${S} :is(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--theme-focus,var(--theme-accent2))!important;outline-offset:2px!important}
-    ${S} ::selection{background:var(--theme-accent)!important;color:var(--theme-text)!important}
-    .exp-floating-update,.update-notice[data-placement="menu"]{max-height:calc(100dvh - 16px)!important;overflow:auto;overscroll-behavior:contain;background:var(--exp-notice-top,var(--theme-bg))!important;background-image:none!important;border-color:var(--exp-notice-border,var(--theme-muted))!important;border-radius:7px!important;box-shadow:0 4px 10px #0003!important;font-size:12px!important}
-    .update-notice :is(.update-text,.update-list){overflow-wrap:anywhere;line-height:1.5}
-    ${C} .row:has([data-exp-adapter-health=healthy]){display:none!important}
-    ${S} [hidden]{display:none!important}
-    @media(forced-colors:active){${S} :is(button,input,select,textarea,summary){forced-color-adjust:auto!important;border-color:ButtonText!important}${C} button[role=switch]::before{background:ButtonFace!important;border:1px solid ButtonText!important}${C} button[role=switch][aria-checked=true]::before{background:Highlight!important}${C} button[role=switch]::after{background:ButtonText!important}${C} [data-exp-system-item=reset]>button{background:ButtonFace!important;color:ButtonText!important}${C} button[aria-pressed=true]{forced-color-adjust:none!important;border-color:Highlight!important;background:Highlight!important;color:HighlightText!important}}
-  `;
-  const paths={gift:'M3 7h14v4H3Zm2 4v7h10v-7M10 7v11M10 7C4 7 4 1 7 2c3 0 3 5 3 5Zm0 0c6 0 6-6 3-5-3 0-3 5-3 5Z',sliders:'M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-8 1v4',system:'M10 4.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Zm0 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm0-6v2.5m0 11V18M2 10h2.5m11 0H18M4.34 4.34l1.77 1.77m7.78 7.78 1.77 1.77m0-11.32-1.77 1.77m-7.78 7.78-1.77 1.77',brush:'m4 15 9-11 3 3-9 10H3v-3',shield:'M10 2 3 5v5c0 4 7 8 7 8s7-4 7-8V5Z',bag:'M4 6h12v12H4ZM7 6V4a3 3 0 0 1 6 0v2',sparkle:'m10 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z',feed:'M3 3h14v14H3ZM6 6h8M6 10h8m-8 4h5',read:'M3 3h6l1 2 1-2h6v14h-6l-1 1-1-1H3Zm7 2v13',filter:'M3 4h14l-5 6v7l-4-2v-5Z',screen:'M2 4h16v10H2Zm5 13h6m-3-3v3',globe:'M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM2 10h16M10 2c3 3 3 13 0 16M10 2c-3 3-3 13 0 16',people:'M7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5 8v-3a5 5 0 0 1 10 0v3m1-9a3 3 0 0 0 0-6m1 9a4 4 0 0 1 4 4v2'};
-  const iconFor={campaigns:'gift',drops:'gift',settings:'sliders',advanced:'sliders',look:'brush',appearance:'brush',system:'system',protect:'shield',protection:'shield',amazon:'bag',walmart:'bag',ebay:'bag',etsy:'bag',target:'bag','best buy':'bag','shopify store':'bag',store:'bag',retailer:'bag',highlights:'sparkle',feed:'feed',read:'read',filters:'filter',people:'people',streams:'screen','current site':'globe',site:'globe'};
-  function mount({panel}){
-    const doc=panel.ownerDocument,view=doc.defaultView,wrapped=new Map(),groups=new Set(),icons=new Set(),moves=[];
-    const updateFace=select=>{const face=wrapped.get(select)?.face;if(face){const original=select.selectedOptions[0]?.textContent||'',text=({automatic:'Auto','follow system':'System','inherit global':'Global','original text':'Original','announce on focus':'On Focus','follow campaign order':'Campaign Order','keep an earning stream':'Keep Earning','manual stream protected':'Manual Hold'})[original.toLowerCase()]||original;if(face.textContent!==text)face.textContent=text;}};
-    function decorate(){
-      const version=panel.querySelector('[data-exp-part=version],#tdh-header-version'),actions=panel.querySelector('.header-actions');
-      if(version&&!/changelog/i.test(version.getAttribute('aria-label')||'')){const name=panel.querySelector('[data-exp-part=title],#tdh-rail-title')?.textContent.trim()||'';version.setAttribute('aria-label',('View '+name+' '+version.textContent.trim()+' Changelog').trim());}
-      if(version&&actions&&!actions.contains(version)){moves.push([version,version.parentNode,version.nextSibling]);actions.prepend(version);}
-      if(version&&actions&&actions.firstElementChild!==version)actions.prepend(version);
-      if(version)for(const node of [...version.childNodes])if(node.nodeType===3&&node.textContent.trim()){const label=doc.createElement('span');label.hidden=true;label.dataset.expVersionLabel='1';node.before(label);label.append(node);}
-      if(version&&!version.querySelector('.exp-changelog-icon')){const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg'),p=doc.createElementNS('http://www.w3.org/2000/svg','path');svg.classList.add('exp-changelog-icon');svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');p.setAttribute('d','M4 3h12v14H4ZM7 7h6m-6 3h6m-6 3h4');svg.append(p);version.prepend(svg);}
-      // Drawer fronts carry the section's icon in the product accent.
-      for(const header of panel.querySelectorAll('.exp-menu-content>.fl-tool-panel>.fl-tool-header')){
-        if(header.querySelector('[data-exp-layout-icon]'))continue;const name=iconFor[(header.querySelector('.fl-tool-title')||header).textContent.trim().toLowerCase()]||'system';
-        let span=header.querySelector('.exp-section-icon');if(!span){span=doc.createElement('span');icons.add(span);}const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg'),p=doc.createElementNS('http://www.w3.org/2000/svg','path');span.className='exp-section-icon';span.setAttribute('aria-hidden','true');span.dataset.expLayoutIcon='1';svg.setAttribute('viewBox','0 0 20 20');p.setAttribute('d',paths[name]);p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');svg.append(p);span.replaceChildren(svg);if(!header.contains(span))header.prepend(span);
-      }
-      const content=panel.querySelector('.exp-menu-content');if(!content)return;
-      for(const select of content.querySelectorAll('select')){
-        if(!wrapped.has(select)){const focused=select.getRootNode().activeElement===select,wrap=doc.createElement('span'),face=doc.createElement('span');wrap.className='exp-native-popup';face.className='exp-select-face';face.setAttribute('aria-hidden','true');select.before(wrap);wrap.append(select,face);wrapped.set(select,{wrap,face});if(focused)select.focus({preventScroll:true});}updateFace(select);
-      }
-      for(const [select]of wrapped)if(!panel.contains(select))wrapped.delete(select);
-      const rowSelector='.row,.mini-row,.fl-switch,.setting-row';
-      const parents=new Set([...content.querySelectorAll(rowSelector)].map(n=>n.parentElement));
-      for(const parent of parents){if(parent.classList.contains('exp-settings-group'))continue;let group=null;for(const child of [...parent.children]){if(child.matches(rowSelector)){const focused=panel.getRootNode().activeElement;if(!group){group=doc.createElement('div');group.className='exp-settings-group';child.before(group);groups.add(group);}group.append(child);if(focused&&child.contains(focused))focused.focus({preventScroll:true});}else group=null;}}
-      for(const group of groups)if(!panel.contains(group))groups.delete(group);
-    }
-    const changed=e=>{if(e.target.tagName==='SELECT')updateFace(e.target);};panel.addEventListener('change',changed);panel.addEventListener('input',changed);
-    decorate();const observer=new view.MutationObserver(decorate);observer.observe(panel,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','selected']});
-    return()=>{observer.disconnect();icons.forEach(icon=>icon.remove());panel.removeEventListener('change',changed);panel.removeEventListener('input',changed);for(const [select,{wrap}]of wrapped){if(wrap.contains(select))wrap.replaceWith(select);}for(const group of groups)group.replaceWith(...group.childNodes);for(const [node,parent,next]of moves)if(parent.isConnected)parent.insertBefore(node,next?.parentNode===parent?next:null);};
-  }
-  return Object.freeze({css,mount});
-})();
-
-// Layout and surfaces from the approved Lean menu, with the shared charcoal palette.
-const ExpLeanMenu = (() => {
-  // The shell is shared by existing products and new createProduct/createMenuController consumers.
-  const template=Object.freeze({id:'extrapotions-menu',version:1,layout:'sidebar',systemLayout:'grouped',supportNavigation:'system',resetNavigation:'system',donations:'header-heart'});
-  const sectionIcons = Object.freeze({campaigns:'gift',settings:'sliders',drops:'gift',streams:'screen',appearance:'brush',advanced:'sliders',system:'system',highlights:'sparkle',protection:'shield',amazon:'bag'});
-  const css = ExpMenuLayout.css;
-  // Healthy operation needs no narration; abnormal state remains visible in the open menu.
-  const statusSources=new Map(),statusPanels=new Map();
-  function setMenuStatus(id,getHealth){
-    if(typeof getHealth!=='function')throw new TypeError('Menu status needs a health function');
-    statusSources.set(String(id).toLowerCase(),getHealth);
-    for(const refresh of statusPanels.get(String(id).toLowerCase())||[])refresh();
-  }
-  function mount({shadow,panel}) {
-    const document=panel.ownerDocument,host=shadow.host;
-    const id=host?.dataset.productId||host?.id.replace(/^(exp-)|(\-root)$/g,'').replace(/^tdh$/,'dropper');
-    const saved=new Map();panel.dataset.expMenuLayout='lean';panel.dataset.expMenuTemplate=template.id+'-v'+template.version;
-    const properties=['--exp-menu-hover','background-image'];
-    for(const property of properties)saved.set(property,[panel.style.getPropertyValue(property),panel.style.getPropertyPriority(property)]);
-    function applyPalette(){
-      for(const[key,[value,priority]]of saved){if(value)panel.style.setProperty(key,value,priority);else panel.style.removeProperty(key);}
-      panel.style.setProperty('background-image','none','important');
-      panel.style.setProperty('--exp-menu-hover','color-mix(in srgb,var(--theme-accent) 12%,var(--theme-panel))');
-
-    }
-    applyPalette();
-    const style=document.createElement('style');style.dataset.expLeanMenu='1';style.textContent=css;shadow.append(style);const disposeLayout=ExpMenuLayout.mount({panel});
-    const status=document.createElement('div');status.dataset.expPart='status';status.setAttribute('role','status');
-    const dot=document.createElement('span');dot.className='exp-status-dot';const statusText=document.createElement('span');statusText.className='exp-status-text';status.append(dot,statusText);
-    let statusTicket=0,statusTimer=0;
-    async function refreshStatus(){
-      const source=statusSources.get(id);
-      if(!source){delete panel.dataset.expMenuStatus;status.remove();return;}
-      const copy=panel.querySelector('.header-copy');
-      if(!copy){delete panel.dataset.expMenuStatus;status.remove();return;}
-      if(!copy.contains(status))copy.append(status);
-      if(panel.dataset.expMenuStatus!=='1')panel.dataset.expMenuStatus='1';const ticket=++statusTicket;
-      let value=null;try{value=await source();}catch{}
-      if(ticket!==statusTicket)return;
-      const health=ExpHealthSummary.normalizeHealth(value);
-      status.hidden=health.state==='working'||(id==='dropper'&&health.state==='waiting');
-      status.setAttribute('aria-description',health.reason);
-      // Unchanged values are not written again, so observers and screen readers are not woken every poll.
-      if(dot.dataset.state!==health.state)dot.dataset.state=health.state;
-      if(statusText.textContent!==health.label)statusText.textContent=health.label;
-    }
-    if(!statusPanels.has(id))statusPanels.set(id,new Set());statusPanels.get(id).add(refreshStatus);
-    // Polls only while the menu is on screen. Products show it by the hidden attribute, a class (Dropper's
-    // dock, WARD's shell) or an ancestor; the resize observer sees the panel gain or lose its box.
-    const shown=()=>!panel.hidden&&panel.getClientRects().length>0;
-    let statusShown=shown();
-    // A product that hides and shows the panel in one task leaves no hidden state to observe;
-    // the hidden attribute's old value still says the menu was reopened.
-    function followVisibility(reopened=false){
-      const now=shown();if(now===statusShown&&!(now&&reopened))return;statusShown=now;
-      clearInterval(statusTimer);statusTimer=0;
-      if(now){refreshStatus();statusTimer=setInterval(refreshStatus,10000);}
-    }
-    const visibility=new MutationObserver(records=>followVisibility(records.some(record=>record.attributeName==='hidden'&&record.oldValue!==null)));
-    visibility.observe(panel,{attributes:true,attributeOldValue:true,attributeFilter:['hidden','class','style']});
-    const visibilityResize=new ResizeObserver(()=>followVisibility());visibilityResize.observe(panel);
-    refreshStatus();if(statusShown)statusTimer=setInterval(refreshStatus,10000);
-    const icons=new Set();
-    function decorate(){
-      for(const header of panel.querySelectorAll('.fl-tool-header')){
-        if(header.querySelector('.exp-section-icon'))continue;
-        const title=header.querySelector('.fl-tool-title');if(!title)continue;
-        const name=sectionIcons[title.textContent.trim().toLowerCase()];if(!name)continue;
-        const icon=document.createElement('span');icon.className='exp-section-icon';icon.setAttribute('aria-hidden','true');
-        icon.dataset.icon=name;header.prepend(icon);icons.add(icon);
-      }
-    }
-    decorate();const observer=new MutationObserver(decorate);observer.observe(panel,{childList:true,subtree:true});
-    return ()=>{disposeLayout();visibility.disconnect();visibilityResize.disconnect();clearInterval(statusTimer);statusPanels.get(id)?.delete(refreshStatus);status.remove();delete panel.dataset.expMenuStatus;observer.disconnect();icons.forEach(icon=>icon.remove());style.remove();for(const[key,[value,priority]]of saved){if(value)panel.style.setProperty(key,value,priority);else panel.style.removeProperty(key);}delete panel.dataset.expMenuLayout;delete panel.dataset.expMenuTemplate;};
-  }
-  return Object.freeze({mount,setMenuStatus,template});
-})();
-
-// Descriptions belong to settings and consequential actions, not ordinary navigation.
-const ExpMenuHelp = (() => {
-  let serial=0;
-  function setMenuHelp(node,text){
-    if(!node||!String(text||'').trim())return node;
-    node.dataset.expHelp=String(text).trim();
-    node.setAttribute('aria-description',node.dataset.expHelp);
-    // Native labels must not become competing help buttons on touch.
-    if(!node.closest('label')&&!node.matches('button,input,select,a[href],summary')){node.tabIndex=0;node.setAttribute('role','button');}
-    return node;
-  }
-  function mount({shadow,panel}){
-    const doc=panel.ownerDocument,view=doc.defaultView;
-    const tip=doc.createElement('div');tip.id='exp-menu-help-'+(++serial);tip.className='exp-menu-help';tip.role='tooltip';tip.hidden=true;
-    const style=doc.createElement('style');style.dataset.expMenuHelp='1';
-    style.textContent='.exp-menu-help{position:fixed;z-index:2147483647;box-sizing:border-box;max-width:260px;padding:8px 10px;border:1px solid var(--theme-line,#938f99);border-radius:7px;background:var(--theme-panel,#211f26);color:var(--theme-text,#e6e0e9);font:400 12px/1.5 "Segoe UI",system-ui,sans-serif;overflow:auto;overflow-wrap:anywhere;pointer-events:none}.exp-menu-help[hidden]{display:none!important}.exp-menu-help[data-scrollable=true]{pointer-events:auto}.has-tooltip::after{display:none!important}';
-    shadow.append(style,tip);
-    let target=null,timer=0,frame=0,pointer={x:-1,y:-1};
-    const inside=()=>{if(tip.hidden)return false;const r=tip.getBoundingClientRect();return pointer.x>=r.left&&pointer.x<=r.right&&pointer.y>=r.top&&pointer.y<=r.bottom;};
-    function hide(){clearTimeout(timer);if(target?.getAttribute('aria-describedby')===tip.id)target.removeAttribute('aria-describedby');target=null;tip.hidden=true;}
-    function show(node){
-      if(!node?.isConnected)return hide();
-      const text=node.dataset.expHelp||node.dataset.tip;if(!text)return;
-      const owner=node.closest('[data-exp-part="dock"],[data-exp-part="progress-card"]')||panel;
-      const b=owner.getBoundingClientRect(),left=Math.max(8,b.left+6),right=Math.min(view.innerWidth-8,b.right-6),top=Math.max(8,b.top+6),bottom=Math.min(view.innerHeight-8,b.bottom-6);
-      if(right<=left||bottom<=top)return hide();
-      clearTimeout(timer);if(target&&target!==node)target.removeAttribute('aria-describedby');target=node;target.setAttribute('aria-describedby',tip.id);
-      const colors=view.getComputedStyle(owner);for(const key of ['panel','line','text'])tip.style.setProperty('--theme-'+key,colors.getPropertyValue('--theme-'+key));
-      // Fixed auto width depends on the previous left offset after resize. Measure
-      // intrinsic width first, bounded by the owner, so the final position cannot grow it.
-      tip.textContent=text;tip.style.width='max-content';tip.style.maxWidth=(right-left)+'px';tip.style.maxHeight=(bottom-top)+'px';tip.hidden=false;
-      const r=node.getBoundingClientRect(),t=tip.getBoundingClientRect();
-      tip.style.left=Math.max(left,Math.min(r.left,right-t.width))+'px';
-      tip.style.top=Math.max(top,Math.min(r.bottom+t.height+6<=bottom?r.bottom+6:r.top-t.height-6,bottom-t.height))+'px';
-      tip.dataset.scrollable=String(tip.scrollHeight>tip.clientHeight);
-    }
-    const help=node=>node?.closest?.('[data-exp-help],[data-tip]');
-    const defer=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(shadow.activeElement!==target&&!inside())hide();},150);};
-    const over=e=>{pointer={x:e.clientX,y:e.clientY};const node=help(e.target);if(node&&e.pointerType!=='touch'&&(!inside()||node===target))show(node);};
-    const move=e=>{pointer={x:e.clientX,y:e.clientY};if(target&&!inside()&&!target.contains(e.target))defer();};
-    const out=e=>{if(help(e.target))defer();};
-    const focus=e=>{const node=help(e.target);if(node)show(node);else hide();};
-    const click=e=>{const node=help(e.target);if(node){show(node);if(node.matches('[role=button]:not(button)'))e.preventDefault();}else if(!tip.contains(e.target))hide();};
-    const key=e=>{if(e.key==='Escape'&&!tip.hidden){hide();e.preventDefault();e.stopImmediatePropagation();return;}const node=help(e.target);if(node?.matches('[role=button]:not(button)')&&['Enter',' '].includes(e.key)){e.preventDefault();show(node);}};
-    const layout=e=>{if(target&&!(e?.target instanceof view.Node&&tip.contains(e.target)))show(target);};
-    // Menu positioning settles on the next frame after a submenu changes its height.
-    const resize=new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>layout());});resize.observe(panel);
-    for(const [name,fn,capture] of [['pointerover',over],['pointermove',move],['pointerout',out],['focusin',focus],['click',click],['keydown',key,true],['scroll',layout,true]])shadow.addEventListener(name,fn,capture);
-    view.addEventListener('resize',layout);view.addEventListener('scroll',layout,true);
-    return ()=>{hide();resize.disconnect();cancelAnimationFrame(frame);for(const [name,fn,capture] of [['pointerover',over],['pointermove',move],['pointerout',out],['focusin',focus],['click',click],['keydown',key,true],['scroll',layout,true]])shadow.removeEventListener(name,fn,capture);view.removeEventListener('resize',layout);view.removeEventListener('scroll',layout,true);tip.remove();style.remove();};
-  }
-  return Object.freeze({setMenuHelp,mount});
-})();
-
-// Shared type and alignment for product menus, including custom shells.
-const ExpMenuTypography = (() => {
-  const css = `
-    [data-exp-menu-typography]{font:400 var(--exp-font-size-body,14px)/1.45 "Segoe UI",system-ui,sans-serif!important;text-align:start;letter-spacing:normal}
-    [data-exp-menu-typography] :is(button,input,select,textarea){font-family:inherit!important;letter-spacing:normal}
-    [data-exp-menu-typography] :is(.row,.mini-row,.fl-switch,.setting-row){gap:12px!important;padding-block:8px!important;align-items:center!important;font-size:var(--exp-font-size-body,14px);line-height:1.4}
-    [data-exp-menu-typography] :is(.label,.setting-label,.fl-switch-text,.copy>strong,.row-copy>strong,.mini-row>span){font-size:var(--exp-font-size-body,14px)!important;font-weight:500!important;line-height:1.4!important;letter-spacing:normal;min-width:0}
-    [data-exp-menu-typography] :is(.copy>.help,.row-copy>small,.help,.row-help,.note,.empty,.meta){font-size:var(--exp-font-size-small,12px)!important;font-weight:400!important;line-height:1.5!important}
-    [data-exp-menu-typography] :is(.copy>.help,.row-copy>small,.row-help){display:block;margin-top:4px}
-    [data-exp-menu-typography] :is(.row,.mini-row,.setting-row):has(>select){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(104px,.95fr)!important;column-gap:12px!important}
-    [data-exp-menu-typography] :is(.row,.mini-row,.setting-row)>select{width:100%!important;max-width:100%!important;min-width:0!important;justify-self:end}
-    [data-exp-menu-typography] select{box-sizing:border-box;min-height:32px!important;padding:5px 8px!important;font-size:var(--exp-font-size-body,14px)!important;line-height:1.4!important;font-weight:400}
-    [data-exp-menu-typography] :is(input:not([type=range]):not([type=color]),textarea){font-size:var(--exp-font-size-body,14px)!important;line-height:1.45;min-height:32px}
-    @media(pointer:coarse){[data-exp-menu-typography] :is(input:not([type=range]):not([type=color]),textarea,select){font-size:16px!important}}
-    [data-exp-menu-typography] .fl-tool-header{align-items:center!important;padding:9px 10px!important;gap:10px}
-    [data-exp-menu-typography] .fl-tool-title{font-size:var(--exp-font-size-body,14px)!important;font-weight:600!important;line-height:1.4!important}
-    [data-exp-menu-typography] .fl-tool-chevron{flex:none;display:grid;place-items:center;align-self:center;padding:0;width:14px;line-height:1.4}
-    [data-exp-menu-typography] .fl-tool-body{padding-inline:10px!important;padding-bottom:10px!important}
-    [data-exp-menu-typography] :is(.group>h3,.section>h3,.section>h2,.stream-subsection-label){margin:12px 0 4px!important;font-size:var(--exp-font-size-small,12px)!important;font-weight:600!important;line-height:1.5!important;letter-spacing:normal!important;text-transform:none!important}
-    [data-exp-menu-typography] :is(.group,.section):first-child>h3{margin-top:6px!important}
-    [data-exp-menu-typography] :is(.fl-tool-body,.route-body) :is(.life-btn,.action,.secondary,.primary,.compact){min-height:32px!important;padding:6px 8px!important;font-size:var(--exp-font-size-body,14px)!important;font-weight:500!important;line-height:1.4!important;text-align:center}
-    [data-exp-menu-typography] :is(.button-grid,.actions,.profile-actions,.menu-footer,.diagnostics-controls>div,.rules-transfer){gap:8px!important;align-items:stretch}
-    [data-exp-menu-typography] :is(.button-grid,.actions,.profile-actions,.diagnostics-controls)>:is(button,a),[data-exp-menu-typography] .diagnostics-controls>div>button{margin-top:0!important}
-    [data-exp-menu-typography] :is(.appearance-group,.exp-system-card,[data-exp-menu-submenu])>summary{display:flex;align-items:center;gap:8px;padding-block:7px;list-style:none;font-size:var(--exp-font-size-body,14px)!important;font-weight:500!important;line-height:1.4!important}
-    [data-exp-menu-typography] :is(.appearance-group,.exp-system-card,[data-exp-menu-submenu])>summary::-webkit-details-marker{display:none}
-    [data-exp-menu-typography] :is(.appearance-group,.exp-system-card,[data-exp-menu-submenu])>summary::before{content:"▸";flex:0 0 10px;text-align:center}
-    [data-exp-menu-typography] :is(.appearance-group,.exp-system-card,[data-exp-menu-submenu])[open]>summary::before{content:"▾"}
-    [data-exp-menu-typography] :is(.header-title-row h2,[data-exp-part="title"],#tdh-rail-title){font-size:calc(var(--exp-font-size-body,14px) + 2px)!important;font-weight:700!important;line-height:1.25!important}
-    [data-exp-menu-typography] :is([data-exp-part="subtitle"],#tdh-rail-subtitle){font-size:var(--exp-font-size-small,12px)!important;line-height:1.4!important}
-    [data-exp-menu-typography] :is([data-exp-part="version"],#tdh-header-version){font-weight:600!important;line-height:1.2!important;font-variant-numeric:tabular-nums}
-    [data-exp-menu-typography] :is(output,.status-value,.step-value,.status-check-value){font-variant-numeric:tabular-nums}
-  `;
-  function mount({shadow,panel}) {
-    panel.dataset.expMenuTypography='1';
-    const style=document.createElement('style');style.dataset.expMenuTypography='1';style.textContent=css;shadow.append(style);
-    const disposeLean=ExpLeanMenu.mount({shadow,panel});
-    const disposeHelp=ExpMenuHelp.mount({shadow,panel});
-    return ()=>{disposeHelp();disposeLean();style.remove();delete panel.dataset.expMenuTypography;};
-  }
-  return Object.freeze({mount});
-})();
-
-/* Same-origin preferences for product-owned menu surfaces only. */
-const ExpMenuPreferences = (() => {
-  const key='exp:suite:menu-size',eventName='exp-core:menu-size';
-  const sizes=Object.freeze({standard:{body:14,small:12,width:324,cardWidth:272,padding:8,row:7,control:32},compact:{body:14,small:12,width:304,cardWidth:252,padding:7,row:6,control:30},mini:{body:14,small:12,width:280,cardWidth:232,padding:6,row:4,control:28}});
-  let memory='compact';
-  const valid=value=>Object.hasOwn(sizes,value)?value:'compact';
-  function menuSizePreference(){try {const stored=localStorage.getItem(key);memory=valid(stored);}catch {}return memory;}
-  function setMenuSizePreference(size){memory=valid(size);memoryWidth=null;liveWidth=null;try{localStorage.setItem(key,memory);localStorage.removeItem(widthKey);}catch{}document.dispatchEvent(new CustomEvent(eventName,{detail:memory}));return memory;}
-  // A dragged menu width, saved per device like Menu Size. It applies only to the open menu; notices and
-  // closed-state cards keep the Menu Size width. Read values are clamped to the window, never rewritten by it.
-  const widthKey='exp:suite:menu-width',MIN_WIDTH=280,MAX_WIDTH=720,PAGE_ROOM=160;
-  let memoryWidth=null,liveWidth=null;
-  const clampWidth=(value,max=MAX_WIDTH)=>Math.round(Math.min(max,Math.max(MIN_WIDTH,value)));
-  // The widest the window allows, never narrower than the Menu Size width the menu already renders at.
-  const windowLimit=()=>Math.max(MIN_WIDTH,Math.min(MAX_WIDTH,Math.floor(innerWidth-PAGE_ROOM)));
-  const widthLimit=()=>Math.max(windowLimit(),sizes[menuSizePreference()].width);
-  function menuCustomWidth(){
-    try{const stored=Number(localStorage.getItem(widthKey));memoryWidth=Number.isFinite(stored)&&stored>0?clampWidth(stored):null;}catch{}
-    return liveWidth??memoryWidth;
-  }
-  function menuOpenWidth(){const custom=menuCustomWidth();return custom==null?sizes[menuSizePreference()].width:Math.min(custom,widthLimit());}
-  function setMenuWidth(width,{save=true}={}){
-    const value=width==null||!Number.isFinite(Number(width))?null:clampWidth(Number(width),widthLimit());
-    if(save){liveWidth=null;memoryWidth=value;try{value==null?localStorage.removeItem(widthKey):localStorage.setItem(widthKey,String(value));}catch{}}
-    else liveWidth=value;
-    document.dispatchEvent(new CustomEvent(eventName,{detail:menuSizePreference()}));
-    return value;
-  }
-  function bindMenuSize({host,shadow,panel,onLayout=()=>{}}){
-    const disposeTypography=ExpMenuTypography.mount({shadow,panel});
-    function apply(size){
-      memory=valid(size);const value=sizes[memory];host.dataset.expMenuSize=memory;
-      for(const token of ['padding','row','control'])host.style.setProperty('--exp-menu-'+token,value[token]+'px');
-      host.style.setProperty('--exp-font-size-body',value.body+'px');host.style.setProperty('--exp-font-size-small',value.small+'px');host.style.setProperty('--exp-menu-width',value.width+'px');
-      // While a dragged width is in use the select says Custom, so choosing any size (even the same one) clears it.
-      const custom=menuCustomWidth()!=null;
-      for(const select of shadow.querySelectorAll('[data-exp-menu-size-select]')){
-        let option=select.querySelector('option[value="custom"]');
-        if(custom&&!option){option=document.createElement('option');option.value='custom';option.textContent='Custom';option.disabled=true;select.append(option);}
-        if(option)option.hidden=!custom;
-        select.value=custom?'custom':memory;select.dispatchEvent(new Event('input',{bubbles:true}));
-      }
-      onLayout();
-    }
-    const changed=event=>apply(event.detail),storage=event=>{if(event.key===key||event.key===widthKey||event.key===null)apply(menuSizePreference());};
-    document.addEventListener(eventName,changed);addEventListener('storage',storage);apply(menuSizePreference());
-    return ()=>{document.removeEventListener(eventName,changed);removeEventListener('storage',storage);disposeTypography();};
-  }
-  function createMenuSizeControls(){
-    const row=document.createElement('label');row.className='row exp-menu-size';const copy=document.createElement('span');copy.className='copy';
-    const title=document.createElement('strong');title.textContent='Menu Size';copy.append(title);
-    const select=document.createElement('select');select.setAttribute('aria-label','Menu Size');select.dataset.expMenuSizeSelect='1';
-    
-    for(const [value,label] of [['standard','Standard'],['compact','Compact'],['mini','Mini']]){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);}
-    select.value=menuSizePreference();select.addEventListener('change',()=>setMenuSizePreference(select.value));row.append(copy,select);return row;
-  }
-  const LEAN_GRIP=':is(#tdh-tools-dock,[data-exp-menu-layout="lean"])[data-exp-menu-layout="lean"]>[data-exp-menu-grip]:not([hidden])';
-  const GRIP_CSS=`[data-exp-menu-grip]{display:none}
-    ${LEAN_GRIP}{display:block;position:absolute;top:0;bottom:0;left:0;z-index:3;width:6px;margin:0;padding:0;border:0;background:transparent;cursor:ew-resize;touch-action:none;outline:none}
-    [data-exp-menu-grip]::after{content:"";position:absolute;top:12px;bottom:12px;left:1px;width:2px;border-radius:1px;background:transparent}
-    [data-exp-menu-grip]:is(:hover,[data-dragging])::after{background:color-mix(in srgb,var(--theme-accent) 70%,transparent)}
-    [data-exp-menu-grip]:focus-visible::after{top:4px;bottom:4px;width:3px;background:var(--theme-focus,var(--theme-accent2,var(--theme-accent)))}
-    @media(pointer:coarse){${LEAN_GRIP}{width:12px}}
-    @media(forced-colors:active){[data-exp-menu-grip]:is(:hover,:focus-visible,[data-dragging])::after{background:Highlight}}`;
-  // Drag the menu's page-facing (left) edge to widen it; double-click resets to the Menu Size width.
-  // Arrow keys move it in 16px steps, Home and End go to the narrowest and widest.
-  function bindMenuResize({host,shadow,panel}){
-    if(!shadow.querySelector('style[data-exp-menu-grip]')){const style=document.createElement('style');style.dataset.expMenuGrip='1';style.textContent=GRIP_CSS;shadow.append(style);}
-    const grip=document.createElement('div');grip.dataset.expMenuGrip='1';grip.dataset.expOwned='1';grip.tabIndex=0;
-    for(const [name,value] of [['role','separator'],['aria-orientation','vertical'],['aria-label','Menu Width']])grip.setAttribute(name,value);
-    let drag=null,frame=0,pending=null;
-    const refresh=()=>{
-      grip.hidden=windowLimit()<=MIN_WIDTH||host.dataset.menuSide==='viewport'||panel.hasAttribute('data-exp-menu-fixed-width');
-      grip.setAttribute('aria-valuemin',String(MIN_WIDTH));grip.setAttribute('aria-valuemax',String(widthLimit()));grip.setAttribute('aria-valuenow',String(menuOpenWidth()));
-      if(grip.parentNode!==panel)panel.append(grip);
-    };
-    const flush=()=>{frame=0;if(pending!=null)setMenuWidth(pending,{save:false});};
-    const down=event=>{
-      if(event.button!==0||grip.hidden)return;
-      event.preventDefault();
-      try{grip.setPointerCapture(event.pointerId);}catch{}
-      drag={id:event.pointerId,x:event.clientX,width:panel.getBoundingClientRect().width};pending=null;grip.dataset.dragging='1';
-    };
-    const move=event=>{if(!drag||event.pointerId!==drag.id)return;pending=drag.width+drag.x-event.clientX;if(!frame)frame=requestAnimationFrame(flush);};
-    const up=event=>{
-      if(!drag||event.pointerId!==drag.id)return;
-      cancelAnimationFrame(frame);frame=0;const width=pending;pending=null;drag=null;delete grip.dataset.dragging;
-      if(width!=null)setMenuWidth(width);refresh();
-    };
-    const key=event=>{
-      const now=menuOpenWidth(),next=({ArrowLeft:now+16,ArrowRight:now-16,Home:MIN_WIDTH,End:widthLimit()})[event.key];
-      // The key still reaches the menu, so it counts as activity and keeps the menu open.
-      if(next==null)return;event.preventDefault();setMenuWidth(next);refresh();
-    };
-    const reset=event=>{event.preventDefault();setMenuWidth(null);refresh();};
-    grip.addEventListener('pointerdown',down);grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',up);grip.addEventListener('pointercancel',up);
-    grip.addEventListener('keydown',key);grip.addEventListener('dblclick',reset);
-    const side=new MutationObserver(refresh);side.observe(host,{attributes:true,attributeFilter:['data-menu-side']});side.observe(panel,{attributes:true,attributeFilter:['data-exp-menu-fixed-width']});
-    document.addEventListener(eventName,refresh);addEventListener('resize',refresh);refresh();
-    return ()=>{cancelAnimationFrame(frame);side.disconnect();document.removeEventListener(eventName,refresh);removeEventListener('resize',refresh);grip.remove();};
-  }
-  return Object.freeze({menuSizePreference,setMenuSizePreference,bindMenuSize,bindMenuResize,createMenuSizeControls,menuSizeTokens:()=>sizes[menuSizePreference()],menuCustomWidth,menuOpenWidth,setMenuWidth});
-})();
-
-// Site paint uses the charcoal menu neutrals with the product's colour and the shared device-mode resolver.
-const ExpSiteColors = (() => {
-  const {THEME_MODES,normalizeThemeMode,resolveTheme}=CoreFoundation;
-  const sitePalettes=Object.freeze(THEME_MODES.map(id=>Object.freeze({id,name:id[0].toUpperCase()+id.slice(1)})));
-  const sitePalette = (id, product = '') => resolveTheme(id, product, {site:true});
-  function watchSystem(callback){const query=matchMedia('(prefers-color-scheme: dark)');query.addEventListener('change',callback);return ()=>query.removeEventListener('change',callback);}
-  function createSiteColors({product,css,inject}){
-    const attribute='data-exp-site-colors',scope=`html[${attribute}="${product}"]`,id='exp-site-colors-'+product;
-    let current='system',active=false,stopWatching=null,style=null;
-    function render(){
-      if(!active)return;
-      const palette=sitePalette(current,product),text=css(palette,scope);
-      if(!style?.isConnected){
-        style?.remove();
-        style=document.getElementById(id)||(inject?inject(text,{expSiteColors:product}):document.createElement('style'));
-        style.id=id;style.dataset.expOwned='1';style.dataset.expSiteColors=product;
-        if(!style.isConnected)(document.head||document.documentElement).append(style);
-      }
-      if(style.textContent!==text)style.textContent=text;
-      if(document.documentElement.getAttribute(attribute)!==product)document.documentElement.setAttribute(attribute,product);
-      document.documentElement.dataset.expSitePalette='charcoal-'+palette.mode;
-    }
-    function apply(next){current=normalizeThemeMode(next);active=true;stopWatching??=watchSystem(()=>{if(current==='system')render();});render();}
-    function clear(){active=false;stopWatching?.();stopWatching=null;style?.remove();document.getElementById(id)?.remove();style=null;
-      if(document.documentElement.getAttribute(attribute)===product){document.documentElement.removeAttribute(attribute);delete document.documentElement.dataset.expSitePalette;}}
-    return Object.freeze({apply,clear,refresh:render,palette:()=>active?sitePalette(current,product):null});
-  }
-  function createThemeModeControl({value='system',onChange,label='Menu Theme'}){
-    const row=document.createElement('label');row.className='row exp-site-colors';const copy=document.createElement('span');copy.className='copy';
-    const title=document.createElement('strong');title.textContent=label;copy.append(title);
-    const select=document.createElement('select');select.setAttribute('aria-label',label);select.dataset.expThemeMode='1';
-    if(label==='Site Theme')select.dataset.expSiteColorsSelect='1';
-    for(const {id,name} of sitePalettes){const option=document.createElement('option');option.value=id;option.textContent=name;select.append(option);}
-    
-    select.value=normalizeThemeMode(value);select.addEventListener('change',()=>onChange?.(select.value));row.append(copy,select);return row;
-  }
-  const createSiteColorControl = options => createThemeModeControl({...options,label:'Site Theme'});
-  return Object.freeze({sitePalettes,sitePalette,createSiteColors,createSiteColorControl,createThemeModeControl,normalizeThemeMode,resolveTheme});
-})();
-
-// Flyout launcher rules shared by every Core copy on a page. Each copy computes the same answer from the
-// launcher hosts' attributes alone, so products agree on one launcher without messaging each other.
-const ExpLauncherFlyout = (() => {
-  // 3: away from a site's own slot every product is a tab on the window's right edge, and the flyout is used only
-  // inside a site slot. Copies on an older protocol keep the grid for everyone.
-  const PROTOCOL = '3';
-  const SUITE_ORDER = Object.freeze(['dropper','ward','thread']);
-  // Products that only run on their own sites (Dropper on Twitch, WARD on retailers) lead there.
-  const SITE_PRODUCTS = Object.freeze(['dropper','ward','thread']);
-  const idOf = host => String(host?.dataset?.productId || '');
-  const rank = id => { const index = SUITE_ORDER.indexOf(id); return index < 0 ? SUITE_ORDER.length : index; };
-  function isSiteProduct(productId) { return SITE_PRODUCTS.includes(String(productId || '')); }
-  function flyoutOrder(hosts = []) {
-    return [...new Set([...hosts].map(idOf).filter(Boolean))].sort((a,b) => rank(a) - rank(b) || a.localeCompare(b));
-  }
-  // An older Core on the page cannot draw tiles, so one launcher without the protocol keeps the grid for everyone.
-  function flyoutActive(hosts = []) {
-    const list = [...hosts];
-    return list.length >= 2 && list.every(host => host?.dataset?.expFlyout === PROTOCOL);
-  }
-  // Edge tabs need every launcher on the page to know them; one older copy keeps the grid.
-  function tabsReady(hosts = []) {
-    const list = [...hosts];
-    return list.length >= 1 && list.every(host => host?.dataset?.expFlyout === PROTOCOL);
-  }
-  function leadProduct(hosts = []) {
-    const list = [...hosts];
-    const site = flyoutOrder(list.filter(host => host?.dataset?.expSiteProduct === '1'));
-    return site[0] || flyoutOrder(list)[0] || '';
-  }
-  return Object.freeze({ PROTOCOL, SUITE_ORDER, SITE_PRODUCTS, isSiteProduct, flyoutOrder, flyoutActive, tabsReady, leadProduct });
-})();
-
-// Product-neutral shared runtime. Product engines own their settings, content, and actions.
-// exp-core owns shared UI, launcher, diagnostics, update, and coordination behavior.
-const ExtraPotionsCore = (() => {
-  'use strict';
-  const version = '3.19.4';
-  const sourceVersion = version; // Backward-compatible alias for Core's own foundation version.
-  const SUPPORT_URL = 'https://ko-fi.com/expdare';
-  const protocol = 'exp-core-coordination-v1';
-  const gridProtocol = 'exp-launcher-grid-v3';
-  const GRID_ORDER = 'exp:v3:launcher-order';
-  const GRID_DELTA = 'exp:v3:launcher-grid-delta';
-  // Product importance, launcher placement, and theme ownership are separate
-  // coordination policies backed by the same canonical suite manifest.
-  const freezeSuiteContract = values => Object.freeze(Object.fromEntries(
-    Object.entries(values || {}).map(([id, value]) => [id, Object.freeze({
-      role: String(value?.role || 'product'),
-      repository: String(value?.repository || ''),
-      rootId: String(value?.rootId || ''),
-      priority: Number(value?.priority || 0),
-      launcherPriority: Number(value?.launcherPriority || 0),
-      themePriority: Number(value?.themePriority || 0),
-      capabilities: Object.freeze([...(value?.capabilities || [])]),
-      presentationPhases: Object.freeze([...(value?.presentationPhases || [])]),
-      menuSections: Object.freeze(Object.fromEntries(
-        Object.entries(value?.menuSections || {}).map(([category, sections]) => [category, Object.freeze([...(sections || [])])])
-      )),
-      state: value?.state ? Object.freeze({
-        type: String(value.state.type || ''),
-        fields: Object.freeze({ ...(value.state.fields || {}) }),
-      }) : null,
-    })])
-  ));
-  const SUITE_PRODUCTS = freezeSuiteContract({"thread":{"role":"product","priority":0,"launcherPriority":90,"themePriority":0,"capabilities":["reddit.reading","reddit.local-context","reddit.local-filtering"],"presentationPhases":["visibility","annotate"],"state":{"type":"thread.state-changed","fields":{"active":"boolean","loaded":"count"}},"menuSections":{"main":["feed","read"],"appearance":["look"],"advanced":["filters","people"],"system":["system"]},"repository":"THREAD","rootId":"exp-thread-root"},"dropper":{"role":"flagship","priority":4,"launcherPriority":110,"themePriority":4,"capabilities":["twitch.drops","twitch.campaigns","twitch.progress","twitch.claims","twitch.stream-management"],"presentationPhases":[],"state":{"type":"dropper.state-changed","fields":{"activeReward":"boolean","progressPercent":"percent-nullable","routingState":"token"}},"menuSections":{"main":["drops","streams","campaigns","settings"],"appearance":["appearance"],"advanced":["advanced"],"system":["system"]},"repository":"Dropper","rootId":"tdh-root"},"ward":{"role":"product","priority":2,"launcherPriority":60,"themePriority":1,"capabilities":["retail.classification","retail.cleanup","retail.coupons"],"presentationPhases":["classify","visibility"],"state":{"type":"ward.state-changed","fields":{"active":"boolean","pageType":"token","interventions":"count","hide":"count","dim":"count","collapse":"count","annotate":"count"}},"menuSections":{"main":["protection","amazon","tools"],"appearance":["appearance"],"advanced":["advanced","patterns","advanced-amazon"],"system":["system"]},"repository":"WARD","rootId":"exp-ward-root"}});
-  const SUITE_PRIORITY = Object.freeze(Object.fromEntries(
-    Object.entries(SUITE_PRODUCTS).map(([id, value]) => [id, value.priority])
-  ));
-  const LAUNCHER_PRIORITY = Object.freeze(Object.fromEntries(
-    Object.entries(SUITE_PRODUCTS).map(([id, value]) => [id, value.launcherPriority])
-  ));
-  const THEME_PRIORITY = Object.freeze(Object.fromEntries(
-    Object.entries(SUITE_PRODUCTS).map(([id, value]) => [id, value.themePriority])
-  ));
-  const SUITE_EVENT = 'exp-core:suite';
-  const SUITE_SITE_PAUSE_PREFIX = 'exp:v3:suite-site-pause:';
-  let suitePauseTimer;
-  // Suite events/state cross userscript realms through shared DOM metadata.
-  // They are advisory coordination signals, never an authorization boundary.
-  const SUITE_TRUST = 'shared-dom-advisory';
-  const PAGE_BATCH_EVENT = 'exp-core:page-batch';
-  const NAVIGATION_EVENT = 'exp-core:navigation';
-  const NAVIGATION_CONTROL_EVENT = 'exp-core:navigation-control';
-  const PAGE_PHASE_EVENT = 'exp-core:page-phase';
-  const PAGE_PHASE_END_EVENT = 'exp-core:page-phase-end';
-  const PRESENTATION_STATE_EVENT = 'exp-core:presentation-state';
-  const PRESENTATION_PHASES = Object.freeze({
-    observe: 10,
-    classify: 20,
-    visibility: 30,
-    theme: 40,
-    annotate: 50,
-    ui: 60,
-  });
-  const PRESENTATION_CHANNELS = Object.freeze(['classification', 'visibility', 'surface', 'annotation']);
-  const suiteStateFingerprints = new Map();
-  const registrations = new WeakMap();
-  const floatingNoticeRegistrations = new WeakMap();
-  const controllers = new WeakMap();
-  const menuControllers = new WeakMap();
-  let noticeSerial = 0;
-  const baseTokenNames = ['bg', 'panel', 'line', 'text', 'muted', 'accent', 'accent2'];
-  const tokenNames = [...baseTokenNames, 'raised', 'inset', 'link', 'focus', 'onAccent'];
-  const hex = value => /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#000000';
-  const rgb = value => [1, 3, 5].map(index => parseInt(hex(value).slice(index, index + 2), 16));
-  const blend = (from, to, amount) => '#' + rgb(from).map((part, index) => Math.round(part + (rgb(to)[index] - part) * amount).toString(16).padStart(2, '0')).join('');
-  const luminance = value => {
-    const parts = rgb(value).map(part => { const channel = part / 255; return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4; });
-    return .2126 * parts[0] + .7152 * parts[1] + .0722 * parts[2];
-  };
-  const contrast = (one, two) => { const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a); return (light + .05) / (dark + .05); };
-  function readable(candidate, background, fallback) {
-    if (contrast(candidate, background) >= 4.5) return candidate;
-    for (let amount = .15; amount <= 1; amount += .05) {
-      const lighter = blend(candidate, '#ffffff', amount);
-      if (contrast(lighter, background) >= 4.5) return lighter;
-      const darker = blend(candidate, '#000000', amount);
-      if (contrast(darker, background) >= 4.5) return darker;
-    }
-    return fallback;
-  }
-  function semanticTheme(theme = {}) {
-    const panel = hex(theme.panel);
-    const background = hex(theme.bg);
-    const onAccent = [hex(theme.text), background, '#ffffff', '#000000'].sort((a, b) => contrast(b, theme.accent) - contrast(a, theme.accent))[0];
-    return {
-      ...theme,
-      raised: hex(theme.raised) !== '#000000' || theme.raised === '#000000' ? theme.raised : blend(panel, theme.text, .08),
-      inset: hex(theme.inset) !== '#000000' || theme.inset === '#000000' ? theme.inset : blend(background, '#000000', .18),
-      link: theme.link && contrast(theme.link, panel) >= 4.5 ? theme.link : readable(theme.accent2, panel, theme.text),
-      focus: theme.focus && contrast(theme.focus, panel) >= 3 ? theme.focus : readable(theme.accent2, panel, theme.text),
-      onAccent: theme.onAccent && contrast(theme.onAccent, theme.accent) >= 4.5 ? theme.onAccent : onAccent,
-    };
-  }
-  // Callers own foreground, accessibility fallbacks, and removing these inline properties.
-  // Settings use the persisted JSON schema. Parse in the caller's userscript realm
-  // instead of returning a native structuredClone page-realm Xray wrapper.
-  function cloneSettings(value) { return JSON.parse(JSON.stringify(value)); }
-  function applyTextGradient(element, backgroundImage) {
-    const properties = {'background-color':'transparent','background-image':backgroundImage,'background-clip':'text','-webkit-background-clip':'text','background-size':'auto','background-position':'0% 0%','background-repeat':'repeat'};
-    for (const [property,value] of Object.entries(properties)) element.style.setProperty(property,value,'important');
-  }
-  function replaceMenuContent(container, content) {
-    const summary = node => node.querySelector(':scope > summary')?.textContent.trim();
-    const expanded = new Set([...container.querySelectorAll('details[open]')].map(summary));
-    container.replaceChildren(content);
-    for (const node of container.querySelectorAll('details')) if (expanded.has(summary(node))) node.open = true;
-  }
-  function createDisclosure(label, ...contents) {
-    return ExpMenuArrangement.createDisclosure({
-      document,
-      label,
-      category: 'advanced',
-      contents,
-      className: 'exp-system-card',
-    });
-  }
-  function createSystemGrid(...contents) {
-    const grid = document.createElement('div'); grid.dataset.expSystemTools = '1';
-    grid.append(...contents); return grid;
-  }
-  // One suite size. Placement clamps this preferred width to the viewport.
-  function menuWidth() { return ExpMenuPreferences.menuSizeTokens().width; }
-  const canonicalCss = CoreFoundation.css();
-  const compositionCss = `
-    [data-exp-part="dock"]{box-sizing:border-box;overflow-x:hidden;overscroll-behavior:contain}
-    [data-exp-part="dock"] :is(.row,.group,.section,.fl-tool-body,.route-body,.fl-tool-title){min-width:0;max-width:100%;overflow-wrap:anywhere!important}
-    [data-exp-part="dock"] :is(input,select,textarea){min-width:0;max-width:100%}
-    .update-notice,.changelog{max-height:calc(100vh - 24px)!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;overflow-wrap:anywhere}
-
-    [data-exp-system-tools]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;align-items:stretch;grid-column:1/-1!important;min-width:0}
-    [data-exp-system-tools]>details{box-sizing:border-box;min-width:0;margin:0!important;padding:7px!important;border:1px solid var(--theme-line);border-radius:7px;grid-column:auto!important;overflow-wrap:anywhere}
-    [data-exp-system-tools]>details[open]{grid-column:1/-1!important}
-    [data-exp-system-tools]>details>summary{cursor:pointer;font-weight:600}
-    .exp-system-card>summary{cursor:pointer}
-    .exp-system-card>summary+*{margin-top:6px}
-    :host{color-scheme:dark}
-    [data-exp-part="launcher"]{box-sizing:border-box!important;width:48px!important;min-width:48px!important;max-width:48px!important;height:48px!important;min-height:48px!important;max-height:48px!important}
-    [data-exp-part="launcher"] .launcher-icon{width:40px!important;height:40px!important}
-    .header-icon{width:38px!important;height:38px!important}
-    .header-icon .menu-icon{width:38px!important;height:38px!important}
-    :host([data-exp-theme-deprioritized="1"]) .theme-row:has(.exp-theme-swatches),:host([data-exp-theme-deprioritized="1"]) #mb-theme-dots{display:none!important}
-    :host([data-exp-theme-deprioritized="1"]) #mb-cluster{--mb-bg:var(--theme-bg)!important;--mb-surface:var(--theme-panel)!important;--mb-chip:var(--theme-raised)!important;--mb-ink:var(--theme-text)!important;--mb-muted:var(--theme-muted)!important;--mb-line:var(--theme-line)!important;--mb-brand:var(--theme-accent)!important;--mb-brand-ink:var(--theme-onAccent)!important;--mb-hover:var(--theme-raised)!important;--mb-track:var(--theme-line)!important}
-    [hidden]{display:none!important}
-    .exp-core-theme{position:static;display:contents;color:var(--theme-text);font:13px/1.42 ui-sans-serif,system-ui,"Segoe UI",sans-serif}
-    [data-exp-part="dock"],[data-exp-part="launcher"]{position:fixed}
-    [data-exp-part="dock"]{color:var(--theme-text);scrollbar-width:thin}
-    [data-exp-part="dock"] [data-exp-part="title"]{color:var(--theme-text)}
-    .exp-core-theme a{color:var(--theme-link)}
-    button,input,select,textarea{font-family:inherit}
-    button{color:inherit}
-    button:disabled{opacity:.5;cursor:not-allowed}
-    button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--theme-focus);outline-offset:2px}
-    button.fl-tool-header{width:100%;border:0;background:transparent;color:var(--theme-text);text-align:left;font:inherit}
-    .fl-tool-header .fl-tool-chevron{font:var(--exp-font-size-body,13px)/1.42 system-ui}
-    .fl-tool-body[hidden]{display:none!important}
-    .fl-tool-body>.group,.fl-tool-body>.section,.fl-tool-body>.flat-group{grid-column:1/-1;min-width:0}
-    .fl-tool-body :is(.group,.section,.flat-group){display:grid!important;grid-template-columns:minmax(0,1fr)!important}
-    .fl-tool-body :is(.group,.section,.flat-group)>*{grid-column:1/-1!important;min-width:0}
-    .group,.section,.flat-group{margin:0;padding:0;border:0;background:transparent}
-    .group>h3,.section>h3,.section>h2{margin:8px 0 3px;font-size:var(--exp-font-size-small,11px);font-weight:800;color:var(--theme-muted)}
-    .group:first-child>h3,.section:first-child>h3{margin-top:6px}
-    .group>.row,.section>.row,.flat-group>.row{min-width:0}
-    .row>.copy,.row>.row-copy,.row>.setting-label,.row>div:first-child{min-width:0;flex:1}
-    .label,.copy>strong,.row-copy>strong,.setting-label{font-size:var(--exp-font-size-body,13px);font-weight:500;line-height:1.25}
-    .copy>.help,.row-copy>small,.help,.empty,.note,.meta{font-size:var(--exp-font-size-small,11px);line-height:1.4;color:var(--theme-muted)}
-    .copy>.help,.row-copy>small{display:block;margin-top:3px}
-    .toggleSwitch{padding:0;min-width:34px;max-width:34px;min-height:20px;max-height:20px}
-    @media (pointer:coarse){.toggleSwitch{min-width:46px;max-width:46px;min-height:28px;max-height:28px}}
-    .toggleSwitch>span{display:none}
-    .row>.life-btn,.mini-row>.life-btn{width:auto;min-width:50px;margin:0;padding:3px 7px}
-    .row>select,.mini-row>select{max-width:55%}
-    .button-grid,.actions,.profile-actions,.menu-footer,.diagnostics-controls>div,.rules-transfer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
-    .button-grid>*{min-width:0}
-    .life-btn.warn{border-color:#cb6868!important;background:#402020!important;color:#ffd7d7!important}
-    input:not([type=file]),textarea{box-sizing:border-box;max-width:100%;min-width:0;border:1px solid var(--theme-line);border-radius:6px;background:var(--theme-inset);color:var(--theme-text);padding:5px 6px;font-size:var(--exp-font-size-body,13px)}
-    input[type=search],textarea{width:100%}
-    .identity{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--theme-line)}
-    .identity>.copy{flex:1;min-width:0}
-    .identity-actions{display:flex;gap:6px;align-items:center}
-    .identity-actions>.life-btn{width:auto;margin:0;padding:3px 6px}
-    .theme-row{flex-wrap:wrap}
-    .exp-theme-swatches{min-width:0}
-    .appearance-group,.auth-advanced,.rule-card,.stat-card{grid-column:1/-1;min-width:0;border:1px solid var(--theme-line);border-radius:7px;margin-top:6px;padding:6px;background:var(--theme-inset)}
-    summary{cursor:pointer;font-size:var(--exp-font-size-body,13px)}
-    .feature-pair,.category-grid{display:block}
-    .status-value,output{font-size:var(--exp-font-size-small,11px);color:var(--theme-muted)}
-    .live,.sr-only,.status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    .toast{position:fixed;z-index:2147483647;right:12px;max-width:calc(100vw - 24px)}
-    .update-notice{position:fixed;z-index:2147483647}
-    .diag{margin:6px 0 0}
-    .diag[hidden]{display:none!important}
-    .diag:not([hidden]){display:block}
-    .utility-grid,.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-    .workspace-actions{grid-column:1/-1}
-    .setting-arrow,.step-btn{width:25px;min-height:25px;border:1px solid var(--theme-line);border-radius:6px;background:var(--theme-raised);color:var(--theme-text)}
-    .step-value{flex:1;text-align:center;font-size:var(--exp-font-size-small,11px)}
-    .stepper{display:flex;align-items:center;gap:5px}
-  `;
-  const TOGGLE = ':is(.toggleSwitch,.switch,[role="switch"])';
-  const TOGGLE_BG = 'var(--theme-bg,var(--bg,#111114))';
-  const TOGGLE_PANEL = 'var(--theme-panel,var(--panel,var(--surface,#18181d)))';
-  const TOGGLE_LINE = 'var(--theme-line,var(--line,var(--border,#41434d)))';
-  const TOGGLE_MUTED = 'var(--theme-muted,var(--muted,#9aa0a6))';
-  const TOGGLE_TEXT = 'var(--theme-text,var(--text,#f4f4f6))';
-  const TOGGLE_ACCENT = 'var(--theme-accent,var(--accent,var(--teal,#8b5cf6)))';
-  const TOGGLE_CHOSEN = expChosenStyle({ panel: TOGGLE_PANEL, line: TOGGLE_LINE, accent: TOGGLE_ACCENT });
-  const TOGGLE_CONTRAST = suffix => [':host([data-ui-theme="contrast"])', ':host([data-ui-theme="obsidian"])', '.exp-core-theme[data-ui-theme="contrast"]', '.exp-core-theme[data-ui-theme="obsidian"]'].map(scope => `${scope} ${TOGGLE}${suffix}`).join(',');
-  // Touch screens get a 46x28 switch; the knob keeps the same inset and travels further.
-  const COARSE_TOGGLE_CSS = `@media (pointer:coarse){${TOGGLE}{width:46px!important;height:28px!important;min-width:46px!important;max-width:46px!important;min-height:28px!important;max-height:28px!important}${TOGGLE}:not(:has(> span))::after,${TOGGLE}>span{top:3px!important;left:3px!important;width:20px!important;height:20px!important}${TOGGLE}[aria-checked="true"]:not(:has(> span))::after,${TOGGLE}[aria-checked="true"]>span{transform:translateX(18px)!important}${TOGGLE_CONTRAST(':not(:has(> span))::after')},${TOGGLE_CONTRAST('>span')}{top:1px!important;left:1px!important;width:22px!important;height:22px!important}${TOGGLE_CONTRAST('[aria-checked="true"]:not(:has(> span))::after')},${TOGGLE_CONTRAST('[aria-checked="true"]>span')}{transform:translateX(18px)!important}}`;
-  const MATTE_TOGGLE_CHROME_CSS = `${TOGGLE}{position:relative!important;box-sizing:border-box!important;flex:none!important;width:34px!important;height:20px!important;min-width:34px!important;min-height:20px!important;padding:0!important;border:1px solid color-mix(in srgb,${TOGGLE_LINE} 88%,${TOGGLE_MUTED} 12%)!important;border-radius:6px!important;background:color-mix(in srgb,${TOGGLE_BG} 84%,${TOGGLE_PANEL} 16%)!important;background-image:none!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.018)!important;cursor:pointer!important}${TOGGLE}:not(:has(> span))::after{content:""!important;position:absolute!important;top:2px!important;left:2px!important;width:14px!important;height:14px!important;box-sizing:border-box!important;border:0!important;border-radius:4px!important;background:color-mix(in srgb,${TOGGLE_MUTED} 82%,${TOGGLE_TEXT} 18%)!important;box-shadow:none!important}${TOGGLE}>span{display:block!important;position:absolute!important;top:2px!important;left:2px!important;width:14px!important;height:14px!important;box-sizing:border-box!important;border:0!important;border-radius:4px!important;background:color-mix(in srgb,${TOGGLE_MUTED} 82%,${TOGGLE_TEXT} 18%)!important;box-shadow:none!important}${TOGGLE}[aria-checked="true"]{border-color:${TOGGLE_CHOSEN.border}!important;background:${TOGGLE_CHOSEN.fill}!important;background-image:none!important}${TOGGLE}[aria-checked="true"]:not(:has(> span))::after{transform:translateX(14px)!important;background:${TOGGLE_TEXT}!important}${TOGGLE}[aria-checked="true"]>span{transform:translateX(14px)!important;background:${TOGGLE_TEXT}!important}:host([data-ui-theme="pride"]) ${TOGGLE}[aria-checked="true"],.exp-core-theme[data-ui-theme="pride"] ${TOGGLE}[aria-checked="true"],:host([data-theme-skin="gradient"]) ${TOGGLE}[aria-checked="true"],.exp-core-theme[data-theme-skin="gradient"]:not([data-ui-theme="contrast"]) ${TOGGLE}[aria-checked="true"]{background-image:none!important;border-color:${TOGGLE_CHOSEN.border}!important;background:${TOGGLE_CHOSEN.fill}!important}:host([data-ui-theme="contrast"]) ${TOGGLE},:host([data-ui-theme="obsidian"]) ${TOGGLE},.exp-core-theme[data-ui-theme="contrast"] ${TOGGLE},.exp-core-theme[data-ui-theme="obsidian"] ${TOGGLE}{border:2px solid #fff!important;background:#050505!important;background-image:none!important}:host([data-ui-theme="contrast"]) ${TOGGLE}:not(:has(> span))::after,:host([data-ui-theme="obsidian"]) ${TOGGLE}:not(:has(> span))::after,.exp-core-theme[data-ui-theme="contrast"] ${TOGGLE}:not(:has(> span))::after,.exp-core-theme[data-ui-theme="obsidian"] ${TOGGLE}:not(:has(> span))::after{top:0!important;left:0!important;border:1px solid #050505!important;background:#fff!important}:host([data-ui-theme="contrast"]) ${TOGGLE}>span,:host([data-ui-theme="obsidian"]) ${TOGGLE}>span,.exp-core-theme[data-ui-theme="contrast"] ${TOGGLE}>span,.exp-core-theme[data-ui-theme="obsidian"] ${TOGGLE}>span{top:0!important;left:0!important;border:1px solid #050505!important;background:#fff!important}:host([data-ui-theme="contrast"]) ${TOGGLE}[aria-checked="true"],:host([data-ui-theme="obsidian"]) ${TOGGLE}[aria-checked="true"],.exp-core-theme[data-ui-theme="contrast"] ${TOGGLE}[aria-checked="true"],.exp-core-theme[data-ui-theme="obsidian"] ${TOGGLE}[aria-checked="true"]{background:#fff!important;border-color:#fff!important;background-image:none!important}:host([data-ui-theme="contrast"]) ${TOGGLE}[aria-checked="true"]:not(:has(> span))::after,:host([data-ui-theme="obsidian"]) ${TOGGLE}[aria-checked="true"]:not(:has(> span))::after,.exp-core-theme[data-ui-theme="contrast"] ${TOGGLE}[aria-checked="true"]:not(:has(> span))::after,.exp-core-theme[data-ui-theme="obsidian"] ${TOGGLE}[aria-checked="true"]:not(:has(> span))::after{background:#050505!important;border-color:#fff!important;transform:translateX(14px)!important}:host([data-ui-theme="contrast"]) ${TOGGLE}[aria-checked="true"]>span,:host([data-ui-theme="obsidian"]) ${TOGGLE}[aria-checked="true"]>span,.exp-core-theme[data-ui-theme="contrast"] ${TOGGLE}[aria-checked="true"]>span,.exp-core-theme[data-ui-theme="obsidian"] ${TOGGLE}[aria-checked="true"]>span{background:#050505!important;border-color:#fff!important;transform:translateX(14px)!important}@media (forced-colors: active){${TOGGLE}{forced-color-adjust:none;border:1px solid CanvasText!important;background:Canvas!important;background-image:none!important}${TOGGLE}:not(:has(> span))::after{border-color:CanvasText!important;background:CanvasText!important}${TOGGLE}>span{border-color:CanvasText!important;background:CanvasText!important}${TOGGLE}[aria-checked="true"]{border-color:Highlight!important;background:Highlight!important;background-image:none!important}${TOGGLE}[aria-checked="true"]:not(:has(> span))::after{border-color:HighlightText!important;background:HighlightText!important}${TOGGLE}[aria-checked="true"]>span{border-color:HighlightText!important;background:HighlightText!important}}` + COARSE_TOGGLE_CSS;
-  const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-  const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
-  const emit = (type, productId) => document.dispatchEvent(new CustomEvent('exp-core:coordination', { detail: { protocol, type, productId } }));
-
-  function normalizeSuiteCapabilities(values = []) {
-    if (!Array.isArray(values)) return [];
-    return [...new Set(values.map(value => String(value || '').trim().toLowerCase()).filter(value => /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(value)))];
-  }
-
-  function suiteContract(productId) {
-    const id = String(productId || '').toLowerCase();
-    const known = SUITE_PRODUCTS[id];
-    if (!known) return null;
-    return Object.freeze({
-      id,
-      role: known.role || 'product',
-      repository: known.repository || '',
-      rootId: known.rootId || '',
-      priority: Number(known.priority || SUITE_PRIORITY[id] || 0),
-      launcherPriority: Number(known.launcherPriority || LAUNCHER_PRIORITY[id] || 0),
-      themePriority: Number(known.themePriority || THEME_PRIORITY[id] || 0),
-      capabilities: Object.freeze(normalizeSuiteCapabilities(known.capabilities)),
-      presentationPhases: Object.freeze(normalizePresentationPhases(known.presentationPhases || [])),
-      menuSections: Object.freeze(Object.fromEntries(
-        Object.entries(known.menuSections || {}).map(([category, sections]) => [category, Object.freeze([...sections])])
-      )),
-      state: known.state ? Object.freeze({
-        type: known.state.type,
-        fields: Object.freeze({ ...known.state.fields }),
-      }) : null,
-    });
-  }
-
-  function suiteProductNode(productId) {
-    const id = String(productId || '').toLowerCase();
-    if (!/^[a-z][a-z0-9-]+$/.test(id)) return null;
-    return [...document.querySelectorAll('[data-exp-suite-product]')]
-      .find(node => node.dataset.expSuiteProduct === id) || null;
-  }
-
-  function registerSuiteProduct(options = {}) {
-    const id = String(options.id || options.productId || '').toLowerCase();
-    const productVersion = String(options.version || options.productVersion || 'unknown');
-    if (!/^[a-z][a-z0-9-]+$/.test(id)) throw new Error('Invalid suite product ID');
-    const contract = suiteContract(id);
-    const capabilities = normalizeSuiteCapabilities(contract ? contract.capabilities : options.capabilities);
-    const priority = Number(contract?.priority ?? options.priority ?? 0);
-    const role = String(contract?.role ?? options.role ?? 'product');
-    let node = suiteProductNode(id);
-    const previous = node ? JSON.stringify({
-      version: node.dataset.expSuiteVersion || '',
-      coreVersion: node.dataset.expSuiteCoreVersion || '',
-      role: node.dataset.expSuiteRole || '',
-      priority: node.dataset.expSuitePriority || '',
-      capabilities: node.dataset.expSuiteCapabilities || '[]',
-    }) : null;
-    if (!node) {
-      node = document.createElement('meta');
-      node.dataset.expSuiteProduct = id;
-      (document.documentElement || document.head || document.body)?.append(node);
-    }
-    node.dataset.expSuiteVersion = productVersion;
-    node.dataset.expSuiteCoreVersion = version;
-    node.dataset.expSuiteRole = role;
-    node.dataset.expSuitePriority = String(Number.isFinite(priority) ? priority : 0);
-    node.dataset.expSuiteCapabilities = JSON.stringify(capabilities);
-    const current = JSON.stringify({
-      version: node.dataset.expSuiteVersion,
-      coreVersion: node.dataset.expSuiteCoreVersion,
-      role: node.dataset.expSuiteRole,
-      priority: node.dataset.expSuitePriority,
-      capabilities: node.dataset.expSuiteCapabilities,
-    });
-    if (previous !== current) emitSuiteEvent(id, 'product.registered', { capabilities, role, version: productVersion });
-    return Object.freeze({
-      id,
-      update(next = {}) { return registerSuiteProduct({ id, version: productVersion, role, priority, capabilities, ...next }); },
-      dispose() {
-        const current = suiteProductNode(id);
-        if (current === node) current.remove();
-        emitSuiteEvent(id, 'product.unregistered', {});
-      },
-    });
-  }
-
-  function suiteSnapshot() {
-    const products = [...document.querySelectorAll('[data-exp-suite-product]')].map(node => {
-      let capabilities = [];
-      try { capabilities = normalizeSuiteCapabilities(JSON.parse(node.dataset.expSuiteCapabilities || '[]')); } catch {}
-      return Object.freeze({
-        id: node.dataset.expSuiteProduct,
-        version: node.dataset.expSuiteVersion || 'unknown',
-        coreVersion: node.dataset.expSuiteCoreVersion || 'unknown',
-        role: node.dataset.expSuiteRole || 'product',
-        priority: Number(node.dataset.expSuitePriority || 0),
-        capabilities: Object.freeze(capabilities),
-      });
-    }).filter(product => product.id)
-      .sort((left, right) => right.priority - left.priority || left.id.localeCompare(right.id));
-    return Object.freeze({
-      protocol: 'exp-suite-interoperability-v1',
-      coreVersion: version,
-      trust: SUITE_TRUST,
-      products: Object.freeze(products),
-    });
-  }
-
-  function capabilityProviders(capability) {
-    const name = String(capability || '').trim().toLowerCase();
-    return Object.freeze(suiteSnapshot().products.filter(product => product.capabilities.includes(name)));
-  }
-
-  function hasProductCapability(capability) {
-    return capabilityProviders(capability).length > 0;
-  }
-
-  function pageContext() {
-    return Object.freeze({
-      href: location.href,
-      origin: location.origin,
-      hostname: location.hostname,
-      pathname: location.pathname,
-      topLevel: window.top === window.self,
-    });
-  }
-
-  function navigationObserverMarker() {
-    return document.querySelector('meta[data-exp-navigation-observer]');
-  }
-
-  function ensureSharedNavigationObserver(owner = 'core') {
-    let marker = navigationObserverMarker();
-    if (marker) return Object.freeze({ leader: false, owner: marker.dataset.expNavigationObserver || 'unknown' });
-    marker = document.createElement('meta');
-    marker.dataset.expOwned = '1';
-    marker.dataset.expNavigationObserver = String(owner || 'core').toLowerCase();
-    marker.dataset.expNavigationProtocol = 'exp-navigation-observer-v1';
-    marker.dataset.expNavigationEpoch = '0';
-    marker.dataset.expNavigationSubscribers = '0';
-    (document.head || document.documentElement || document.body)?.append(marker);
-
-    let previous = location.href;
-    let epoch = 0;
-    let pendingHistoryKind = '';
-    let disposed = false;
-    const publish = kind => {
-      if (disposed) return false;
-      const href = location.href;
-      if (href === previous) return false;
-      previous = href;
-      epoch += 1;
-      marker.dataset.expNavigationEpoch = String(epoch);
-      const payload = JSON.stringify({
-        protocol: 'exp-navigation-observer-v1',
-        owner: marker.dataset.expNavigationObserver,
-        epoch,
-        kind: String(kind || 'navigation'),
-        href,
-        at: Date.now(),
-      });
-      document.dispatchEvent(new CustomEvent(NAVIGATION_EVENT, { detail: payload }));
-      return true;
-    };
-    const originals = {};
-    const wrappers = {};
-    for (const name of ['pushState', 'replaceState']) {
-      const original = history[name];
-      originals[name] = original;
-      const wrapped = function (...args) {
-        const priorKind = pendingHistoryKind;
-        pendingHistoryKind = name;
-        try {
-          const result = Reflect.apply(original, this, args);
-          publish(name);
-          return result;
-        } finally {
-          pendingHistoryKind = priorKind;
-        }
-      };
-      wrappers[name] = wrapped;
-      history[name] = wrapped;
-    }
-    const onPopState = () => publish('popstate');
-    const onHashChange = () => publish('hashchange');
-    const onCurrentEntryChange = () => publish(pendingHistoryKind || 'currententrychange');
-    addEventListener('popstate', onPopState);
-    addEventListener('hashchange', onHashChange);
-    globalThis.navigation?.addEventListener('currententrychange', onCurrentEntryChange);
-    const teardown = () => {
-      if (disposed || Number(marker.dataset.expNavigationSubscribers || 0) > 0) return false;
-      disposed = true;
-      for (const name of Object.keys(wrappers)) if (history[name] === wrappers[name]) history[name] = originals[name];
-      removeEventListener('popstate', onPopState);
-      removeEventListener('hashchange', onHashChange);
-      globalThis.navigation?.removeEventListener('currententrychange', onCurrentEntryChange);
-      document.removeEventListener(NAVIGATION_CONTROL_EVENT, onControl);
-      if (marker.isConnected) marker.remove();
-      return true;
-    };
-    const onControl = event => {
-      let payload;
-      try { payload = typeof event.detail === 'string' ? JSON.parse(event.detail) : event.detail; } catch { return; }
-      if (!payload || payload.protocol !== 'exp-navigation-observer-v1' || payload.type !== 'release-if-idle') return;
-      teardown();
-    };
-    document.addEventListener(NAVIGATION_CONTROL_EVENT, onControl);
-    return Object.freeze({ leader: true, owner: marker.dataset.expNavigationObserver });
-  }
-
-  function observeNavigation(callback, options = {}) {
-    if (typeof callback !== 'function') throw new TypeError('Navigation callback must be a function');
-    ensureSharedNavigationObserver(options.productId || options.owner || 'core');
-    let marker = navigationObserverMarker();
-    if (marker) marker.dataset.expNavigationSubscribers = String(Number(marker.dataset.expNavigationSubscribers || 0) + 1);
-    const listener = event => {
-      let payload;
-      try { payload = typeof event.detail === 'string' ? JSON.parse(event.detail) : event.detail; } catch { return; }
-      if (!payload || payload.protocol !== 'exp-navigation-observer-v1') return;
-      callback(Object.freeze({ ...payload }));
-    };
-    document.addEventListener(NAVIGATION_EVENT, listener);
-    let disposed = false;
-    return () => {
-      if (disposed) return;
-      disposed = true;
-      document.removeEventListener(NAVIGATION_EVENT, listener);
-      marker = navigationObserverMarker();
-      if (!marker) return;
-      const next = Math.max(0, Number(marker.dataset.expNavigationSubscribers || 0) - 1);
-      marker.dataset.expNavigationSubscribers = String(next);
-      if (!next) document.dispatchEvent(new CustomEvent(NAVIGATION_CONTROL_EVENT, {
-        detail: JSON.stringify({ protocol: 'exp-navigation-observer-v1', type: 'release-if-idle' }),
-      }));
-    };
-  }
-
-  function navigationObserverState() {
-    const marker = navigationObserverMarker();
-    return Object.freeze({
-      active: Boolean(marker),
-      owner: marker?.dataset.expNavigationObserver || null,
-      protocol: marker?.dataset.expNavigationProtocol || null,
-      epoch: Number(marker?.dataset.expNavigationEpoch || 0),
-      subscribers: Number(marker?.dataset.expNavigationSubscribers || 0),
-    });
-  }
-
-  function emitSuiteEvent(productId, type, detail = {}) {
-    const source = String(productId || 'core').toLowerCase();
-    const eventType = String(type || '').trim().toLowerCase();
-    if (!/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(eventType)) throw new Error('Invalid suite event type');
-    let safeDetail = {};
-    try { safeDetail = JSON.parse(JSON.stringify(detail || {})); } catch {}
-    const payload = JSON.stringify({
-      protocol: 'exp-suite-interoperability-v1',
-      coreVersion: version,
-      trust: SUITE_TRUST,
-      source,
-      type: eventType,
-      detail: safeDetail,
-      at: Date.now(),
-    });
-    document.dispatchEvent(new CustomEvent(SUITE_EVENT, { detail: payload }));
-  }
-
-  function suiteSiteKey(hostname = location.hostname) {
-    return `${SUITE_SITE_PAUSE_PREFIX}${String(hostname || 'local-document').trim().toLowerCase()}`;
-  }
-
-  // A DOM marker shares a failed persistence write across isolated Core copies on this page.
-  function suitePauseFallback(hostname = location.hostname) {
-    return [...document.querySelectorAll('meta[data-exp-suite-pause-fallback]')].find(node=>node.dataset.expSuitePauseFallback===suiteSiteKey(hostname));
-  }
-  function suitePauseValue(hostname = location.hostname) {
-    const fallback=suitePauseFallback(hostname);
-    if(fallback)return Number(fallback.dataset.until)||0;
-    try{return Number(localStorage.getItem(suiteSiteKey(hostname)))||0;}catch{return 0;}
-  }
-  function suiteSitePausePersisted(hostname = location.hostname) {return !suitePauseFallback(hostname);}
-  function suiteSitePaused(hostname = location.hostname) {
-    const value=suitePauseValue(hostname);return value===1||value>Date.now();
-  }
-
-  function setSuiteSitePaused(paused, hostname = location.hostname, minutes = 0) {
-    const host = String(hostname || 'local-document').trim().toLowerCase();
-    const value = Boolean(paused);
-    const until=value?(Number(minutes)>0?Date.now()+Math.min(1440,Number(minutes))*60000:1):0;
-    const fallback=suitePauseFallback(host)||document.createElement('meta');
-    fallback.dataset.expOwned='1';fallback.dataset.expSuitePauseFallback=suiteSiteKey(host);fallback.dataset.until=String(until);
-    if(!fallback.isConnected)(document.head||document.documentElement).append(fallback);
-    try {
-      if (value) localStorage.setItem(suiteSiteKey(host),String(until));
-      else localStorage.removeItem(suiteSiteKey(host));
-      if((Number(localStorage.getItem(suiteSiteKey(host)))||0)===until)fallback.remove();
-    } catch {}
-    emitSuiteEvent('core', 'suite.site-control', { hostname: host, paused: value });
-    scheduleSuitePauseExpiry();
-    return value;
-  }
-  function scheduleSuitePauseExpiry(){clearTimeout(suitePauseTimer);const until=suitePauseValue();if(until>1){suitePauseTimer=setTimeout(()=>{if(suitePauseValue()===until)setSuiteSitePaused(false);else scheduleSuitePauseExpiry();},Math.max(0,until-Date.now()));}}
-  addEventListener('storage',event=>{if(event.key!==suiteSiteKey())return;suitePauseFallback()?.remove();emitSuiteEvent('core','suite.site-control',{hostname:String(location.hostname||'local-document').toLowerCase(),paused:suiteSitePaused()});scheduleSuitePauseExpiry();});
-  scheduleSuitePauseExpiry();
-
-  function stableSuiteValue(value) {
-    if (Array.isArray(value)) return value.map(stableSuiteValue);
-    if (!value || typeof value !== 'object') return value;
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableSuiteValue(value[key])]));
-  }
-
-  function normalizeSuiteStateForContract(productId, type, state = {}) {
-    const source = String(productId || '').toLowerCase();
-    const eventType = String(type || '').trim().toLowerCase();
-    const contract = suiteContract(source);
-    const schema = contract?.state;
-    const input = state && typeof state === 'object' && !Array.isArray(state) ? state : {};
-    if (!schema || schema.type !== eventType) return stableSuiteValue(input);
-    const keys = Object.keys(input);
-    const expected = Object.keys(schema.fields);
-    const unknown = keys.filter(key => !Object.hasOwn(schema.fields, key));
-    if (unknown.length) throw new Error(`Unknown suite state field: ${unknown[0]}`);
-    const missing = expected.filter(key => !Object.hasOwn(input, key));
-    if (missing.length) throw new Error(`Missing suite state field: ${missing[0]}`);
-    const output = {};
-    for (const [key, kind] of Object.entries(schema.fields)) {
-      const value = input[key];
-      if (kind === 'boolean') {
-        if (typeof value !== 'boolean') throw new Error(`Invalid boolean suite state field: ${key}`);
-        output[key] = value;
-      } else if (kind === 'token') {
-        const token = String(value ?? '').trim().toLowerCase();
-        if (!/^[a-z0-9][a-z0-9._:-]{0,79}$/.test(token)) throw new Error(`Invalid token suite state field: ${key}`);
-        output[key] = token;
-      } else if (kind === 'count') {
-        const count = Number(value);
-        if (!Number.isSafeInteger(count) || count < 0) throw new Error(`Invalid count suite state field: ${key}`);
-        output[key] = count;
-      } else if (kind === 'percent-nullable') {
-        if (value === null) output[key] = null;
-        else {
-          const percent = Number(value);
-          if (!Number.isFinite(percent) || percent < 0 || percent > 100) throw new Error(`Invalid percent suite state field: ${key}`);
-          output[key] = percent;
-        }
-      } else {
-        throw new Error(`Unsupported suite state schema kind: ${kind}`);
-      }
-    }
-    return stableSuiteValue(output);
-  }
-
-  function suiteStateNode(productId, type) {
-    const source = String(productId || '').toLowerCase();
-    const eventType = String(type || '').trim().toLowerCase();
-    return [...document.querySelectorAll('meta[data-exp-suite-state-product][data-exp-suite-state-type]')]
-      .find(node => node.dataset.expSuiteStateProduct === source && node.dataset.expSuiteStateType === eventType) || null;
-  }
-
-  function readSuiteStateNode(node) {
-    if (!(node instanceof Element)) return null;
-    let state = {};
-    try { state = JSON.parse(node.dataset.expSuiteStatePayload || '{}'); } catch {}
-    return Object.freeze({
-      productId: node.dataset.expSuiteStateProduct || '',
-      type: node.dataset.expSuiteStateType || '',
-      coreVersion: node.dataset.expSuiteStateCoreVersion || 'unknown',
-      trust: node.dataset.expSuiteStateTrust || SUITE_TRUST,
-      at: Number(node.dataset.expSuiteStateAt || 0),
-      state: Object.freeze(stableSuiteValue(state && typeof state === 'object' ? state : {})),
-    });
-  }
-
-  function suiteStateSnapshot(productId = '') {
-    const source = String(productId || '').toLowerCase();
-    return Object.freeze(
-      [...document.querySelectorAll('meta[data-exp-suite-state-product][data-exp-suite-state-type]')]
-        .filter(node => !source || node.dataset.expSuiteStateProduct === source)
-        .map(readSuiteStateNode)
-        .filter(Boolean)
-        .sort((left, right) => left.productId.localeCompare(right.productId) || left.type.localeCompare(right.type))
-    );
-  }
-
-  function latestSuiteState(productId, type = '') {
-    const source = String(productId || '').toLowerCase();
-    const eventType = String(type || '').trim().toLowerCase();
-    const states = suiteStateSnapshot(source).filter(entry => !eventType || entry.type === eventType);
-    return states.sort((left, right) => right.at - left.at)[0] || null;
-  }
-
-  function publishSuiteState(productId, type, state = {}) {
-    const source = String(productId || '').toLowerCase();
-    const eventType = String(type || '').trim().toLowerCase();
-    if (!/^[a-z][a-z0-9-]+$/.test(source)) throw new Error('Invalid suite state product ID');
-    if (!/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(eventType)) throw new Error('Invalid suite state event type');
-    let safeState = {};
-    try {
-      safeState = normalizeSuiteStateForContract(source, eventType, JSON.parse(JSON.stringify(state || {})));
-    } catch (error) {
-      throw error;
-    }
-    const serialized = JSON.stringify(safeState);
-    if (serialized.length > 4096) throw new Error('Suite state payload exceeds 4096 bytes');
-    const key = `${source}:${eventType}`;
-    let node = suiteStateNode(source, eventType);
-    const sharedFingerprint = node?.dataset.expSuiteStatePayload || '';
-    if (sharedFingerprint === serialized || suiteStateFingerprints.get(key) === serialized) return false;
-    suiteStateFingerprints.set(key, serialized);
-    if (!node) {
-      node = document.createElement('meta');
-      node.dataset.expOwned = '1';
-      node.dataset.expSuiteStateProduct = source;
-      node.dataset.expSuiteStateType = eventType;
-      (document.head || document.documentElement || document.body)?.append(node);
-    }
-    node.dataset.expSuiteStatePayload = serialized;
-    node.dataset.expSuiteStateCoreVersion = version;
-    node.dataset.expSuiteStateTrust = SUITE_TRUST;
-    node.dataset.expSuiteStateAt = String(Date.now());
-    emitSuiteEvent(source, eventType, safeState);
-    return true;
-  }
-
-  function onSuiteEvent(callback, options = {}) {
-    if (typeof callback !== 'function') throw new TypeError('Suite event callback must be a function');
-    const expectedType = options.type ? String(options.type).toLowerCase() : null;
-    const listener = event => {
-      let payload;
-      try { payload = typeof event.detail === 'string' ? JSON.parse(event.detail) : event.detail; } catch { return; }
-      if (!payload || payload.protocol !== 'exp-suite-interoperability-v1') return;
-      if (expectedType && payload.type !== expectedType) return;
-      callback(payload);
-    };
-    document.addEventListener(SUITE_EVENT, listener);
-    return () => document.removeEventListener(SUITE_EVENT, listener);
-  }
-
-  function subscribeSuiteState(productId, callback, options = {}) {
-    if (typeof callback !== 'function') throw new TypeError('Suite state callback must be a function');
-    const source = String(productId || '').toLowerCase();
-    if (!/^[a-z][a-z0-9-]+$/.test(source)) throw new Error('Invalid suite state product ID');
-    const contractType = suiteContract(source)?.state?.type || '';
-    const eventType = String(options.type || contractType).trim().toLowerCase();
-    if (eventType && !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(eventType)) throw new Error('Invalid suite state event type');
-    let disposed = false;
-    const deliver = entry => {
-      if (disposed || !entry) return;
-      callback(Object.freeze({ ...entry, state: Object.freeze(stableSuiteValue(entry.state || {})) }));
-    };
-    if (options.immediate !== false) deliver(latestSuiteState(source, eventType));
-    const stop = onSuiteEvent(event => {
-      if (event.source !== source) return;
-      if (eventType && event.type !== eventType) return;
-      deliver(latestSuiteState(source, eventType));
-    }, eventType ? { type: eventType } : {});
-    return () => {
-      if (disposed) return;
-      disposed = true;
-      stop();
-    };
-  }
-
-  function normalizePresentationPhases(values = []) {
-    const list = Array.isArray(values) ? values : [values];
-    return [...new Set(list.map(value => String(value || '').trim().toLowerCase()).filter(value => PRESENTATION_PHASES[value]))]
-      .sort((left, right) => PRESENTATION_PHASES[left] - PRESENTATION_PHASES[right]);
-  }
-
-  function presentationProviderNode(productId) {
-    const id = String(productId || '').toLowerCase();
-    if (!/^[a-z][a-z0-9-]+$/.test(id)) return null;
-    return [...document.querySelectorAll('[data-exp-presentation-provider]')]
-      .find(node => node.dataset.expPresentationProvider === id) || null;
-  }
-
-  function registerPresentationProvider(options = {}) {
-    const id = String(options.id || options.productId || '').toLowerCase();
-    if (!/^[a-z][a-z0-9-]+$/.test(id)) throw new Error('Invalid presentation product ID');
-    const contract = suiteContract(id);
-    if (contract && !contract.presentationPhases.length) throw new Error('Presentation provider is not declared for this suite product');
-    const phases = normalizePresentationPhases(contract ? contract.presentationPhases : options.phases || options.phase);
-    if (!phases.length) throw new Error('Presentation provider requires at least one valid phase');
-    let node = presentationProviderNode(id);
-    const previous = node ? JSON.stringify({
-      phases: node.dataset.expPresentationPhases || '[]',
-      priority: node.dataset.expPresentationPriority || '',
-    }) : null;
-    if (!node) {
-      node = document.createElement('meta');
-      node.dataset.expPresentationProvider = id;
-      (document.documentElement || document.head || document.body)?.append(node);
-    }
-    node.dataset.expPresentationPhases = JSON.stringify(phases);
-    node.dataset.expPresentationPriority = String(Number(contract?.priority ?? options.priority ?? 0) || 0);
-    const current = JSON.stringify({
-      phases: node.dataset.expPresentationPhases,
-      priority: node.dataset.expPresentationPriority,
-    });
-    if (previous !== current) emitSuiteEvent(id, 'presentation.provider-registered', { phases });
-    return Object.freeze({
-      id,
-      phases: Object.freeze([...phases]),
-      dispose() {
-        const current = presentationProviderNode(id);
-        if (current === node) current.remove();
-        emitSuiteEvent(id, 'presentation.provider-unregistered', {});
-      },
-    });
-  }
-
-  function presentationProviders() {
-    return Object.freeze([...document.querySelectorAll('[data-exp-presentation-provider]')].map(node => {
-      let phases = [];
-      try { phases = normalizePresentationPhases(JSON.parse(node.dataset.expPresentationPhases || '[]')); } catch {}
-      return Object.freeze({
-        id: node.dataset.expPresentationProvider,
-        phases: Object.freeze(phases),
-        priority: Number(node.dataset.expPresentationPriority || 0),
-      });
-    }).filter(provider => provider.id)
-      .sort((left, right) => {
-        const leftPhase = Math.min(...left.phases.map(phase => PRESENTATION_PHASES[phase]));
-        const rightPhase = Math.min(...right.phases.map(phase => PRESENTATION_PHASES[phase]));
-        return leftPhase - rightPhase || right.priority - left.priority || left.id.localeCompare(right.id);
-      }));
-  }
-
-  function suiteHealth() {
-    const suite = suiteSnapshot();
-    const providers = presentationProviders();
-    const providerMap = new Map(providers.map(provider => [provider.id, provider]));
-    const conflicts = [];
-    const sameList = (left = [], right = []) => left.length === right.length && left.every((value, index) => value === right[index]);
-    const products = suite.products.map(product => {
-      const contract = suiteContract(product.id);
-      if (!contract) {
-        conflicts.push({ type: 'unknown-suite-product', products: [product.id] });
-        return Object.freeze({ id: product.id, status: 'unknown-product' });
-      }
-      const expectedCapabilities = [...contract.capabilities].sort();
-      const actualCapabilities = [...product.capabilities].sort();
-      const provider = providerMap.get(product.id) || null;
-      const expectedPhases = [...contract.presentationPhases];
-      const actualPhases = provider ? [...provider.phases] : [];
-      if (product.role !== contract.role) conflicts.push({ type: 'suite-role-mismatch', products: [product.id], expected: contract.role, actual: product.role });
-      if (product.priority !== contract.priority) conflicts.push({ type: 'suite-priority-mismatch', products: [product.id], expected: contract.priority, actual: product.priority });
-      if (!sameList(actualCapabilities, expectedCapabilities)) conflicts.push({ type: 'suite-capability-mismatch', products: [product.id], expected: expectedCapabilities, actual: actualCapabilities });
-      if (expectedPhases.length && !provider) conflicts.push({ type: 'missing-presentation-provider', products: [product.id], expected: expectedPhases });
-      if (!expectedPhases.length && provider) conflicts.push({ type: 'unexpected-presentation-provider', products: [product.id], actual: actualPhases });
-      if (provider && !sameList(actualPhases, expectedPhases)) conflicts.push({ type: 'presentation-phase-mismatch', products: [product.id], expected: expectedPhases, actual: actualPhases });
-      const latestState = latestSuiteState(product.id);
-      return Object.freeze({
-        id: product.id,
-        status: conflicts.some(conflict => conflict.products?.includes(product.id)) ? 'conflict' : 'healthy',
-        coreVersion: product.coreVersion,
-        capabilities: Object.freeze(actualCapabilities),
-        presentationPhases: Object.freeze(actualPhases),
-        stateType: latestState?.type || null,
-        stateAt: latestState?.at || 0,
-        stateAgeMs: latestState?.at ? Math.max(0, Date.now() - latestState.at) : null,
-        state: latestState?.state || null,
-      });
-    });
-    const coreVersions = [...new Set(
-      [...document.querySelectorAll('meta[data-exp-diagnostics-product]')]
-        .map(node => node.dataset.expCoreVersion)
-        .filter(Boolean)
-    )].sort();
-    if (coreVersions.length > 1) conflicts.push({ type: 'mixed-core-versions', coreVersions });
-    const observerCount = document.querySelectorAll('meta[data-exp-page-observer]').length;
-    if (observerCount > 1) conflicts.push({ type: 'duplicate-page-observer', instances: observerCount });
-    return Object.freeze({
-      status: conflicts.length ? 'conflicts-detected' : 'healthy',
-      coreVersions: Object.freeze(coreVersions),
-      observerCount,
-      products: Object.freeze(products),
-      conflicts: Object.freeze(conflicts.map(conflict => Object.freeze({ ...conflict }))),
-    });
-  }
-
-  function readPresentationState(target) {
-    if (!(target instanceof Element)) return Object.freeze({});
-    try {
-      const value = JSON.parse(target.getAttribute('data-exp-presentation-state') || '{}');
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return Object.freeze({});
-      return Object.freeze(Object.fromEntries(Object.entries(value).map(([productId, state]) => [
-        productId,
-        Object.freeze({ ...(state && typeof state === 'object' && !Array.isArray(state) ? state : {}) }),
-      ])));
-    } catch {
-      return Object.freeze({});
-    }
-  }
-
-  function setPresentationState(target, productId, patch = {}) {
-    if (!(target instanceof Element)) throw new TypeError('Presentation target must be an Element');
-    const id = String(productId || '').toLowerCase();
-    if (!/^[a-z][a-z0-9-]+$/.test(id)) throw new Error('Invalid presentation product ID');
-    const previous = target.getAttribute('data-exp-presentation-state') || '';
-    const current = JSON.parse(JSON.stringify(readPresentationState(target)));
-    const next = { ...(current[id] || {}) };
-    for (const [channel, raw] of Object.entries(patch || {})) {
-      if (!PRESENTATION_CHANNELS.includes(channel)) continue;
-      if (raw === null || raw === undefined || raw === '') delete next[channel];
-      else {
-        const value = String(raw).trim().toLowerCase();
-        if (!/^[a-z0-9][a-z0-9._:-]{0,79}$/.test(value)) throw new Error('Invalid presentation state value');
-        next[channel] = value;
-      }
-    }
-    if (Object.keys(next).length) current[id] = next;
-    else delete current[id];
-    const serialized = Object.keys(current).length ? JSON.stringify(current) : '';
-    if (serialized === previous) return readPresentationState(target);
-    if (serialized) target.setAttribute('data-exp-presentation-state', serialized);
-    else target.removeAttribute('data-exp-presentation-state');
-    const phase = pageObserverMarker()?.dataset.expPageObserverPhase || null;
-    const detail = JSON.stringify({
-      protocol: 'exp-presentation-state-v1',
-      source: id,
-      channels: Object.keys(next),
-      phase,
-      at: Date.now(),
-    });
-    target.dispatchEvent(new CustomEvent(PRESENTATION_STATE_EVENT, {
-      bubbles: true,
-      composed: true,
-      detail,
-    }));
-    emitSuiteEvent(id, 'presentation.state-changed', { channels: Object.keys(next), phase });
-    return readPresentationState(target);
-  }
-
-  function clearPresentationState(target, productId) {
-    return setPresentationState(target, productId, Object.fromEntries(PRESENTATION_CHANNELS.map(channel => [channel, null])));
-  }
-
-  // Only elements carrying the attribute are parsed; closest() skips the rest natively.
-  // Visibility checks call this for every candidate element, so an ancestor-by-ancestor
-  // JSON walk cost seconds on deep pages.
-  function presentationStateChain(target) {
-    const chain = [];
-    let node = target instanceof Element ? target : target?.parentElement;
-    while (node instanceof Element) {
-      node = node.closest(PRESENTATION_STATE_SELECTOR);
-      if (!node) break;
-      const state = readPresentationState(node);
-      if (Object.keys(state).length) chain.push(Object.freeze({ node, state }));
-      node = node.parentElement;
-    }
-    return Object.freeze(chain);
-  }
-
-  const PRESENTATION_STATE_SELECTOR = '[data-exp-presentation-state]';
-  function isPresentationSuppressed(target) {
-    for (const entry of presentationStateChain(target)) {
-      for (const state of Object.values(entry.state)) {
-        if (state?.visibility === 'hide' || state?.visibility === 'collapse') return true;
-      }
-    }
-    return false;
-  }
-
-  function pageObserverMarker() {
-    return document.querySelector('meta[data-exp-page-observer]');
-  }
-
-  function ensureSharedPageObserver(owner = 'core', options = {}) {
-    let marker = pageObserverMarker();
-    if (marker) return Object.freeze({ leader: false, owner: marker.dataset.expPageObserver || 'unknown' });
-    marker = document.createElement('meta');
-    marker.dataset.expPageObserver = String(owner || 'core').toLowerCase();
-    marker.dataset.expPageObserverProtocol = 'exp-page-observer-v1';
-    marker.dataset.expPageObserverEpoch = '0';
-    (document.documentElement || document.head || document.body)?.append(marker);
-
-    const delay = Math.max(16, Math.min(500, Number(options.delayMs || 60) || 60));
-    let timer = 0;
-    let epoch = 0;
-    const pending = new Map();
-    const queue = (target, record) => {
-      if (!(target instanceof Element)) return;
-      if (target.closest?.('[data-exp-owned="1"]')) return;
-      const state = pending.get(target) || { types: new Set(), added: 0, removed: 0 };
-      state.types.add(record.type);
-      state.added += record.addedNodes?.length || 0;
-      state.removed += record.removedNodes?.length || 0;
-      pending.set(target, state);
-    };
-    // Roots are delivered in chunks, each a complete epoch through every phase, and the
-    // event loop gets a turn whenever a task has run past its budget: listeners do real
-    // work per root, and one task holding a whole page's batch froze Reddit for seconds.
-    const CHUNK_ROOTS = 32;
-    const TASK_BUDGET_MS = 8;
-    const flush = () => {
-      timer = 0;
-      const started = performance.now();
-      while (pending.size) {
-        const chunk = [];
-        for (const entry of pending) {
-          pending.delete(entry[0]);
-          if (entry[0].isConnected) chunk.push(entry);
-          if (chunk.length >= CHUNK_ROOTS) break;
-        }
-        if (chunk.length) deliver(chunk);
-        if (pending.size && performance.now() - started >= TASK_BUDGET_MS) {
-          timer = setTimeout(flush, 0);
-          return;
-        }
-      }
-    };
-    const deliver = (entries) => {
-      epoch += 1;
-      marker.dataset.expPageObserverEpoch = String(epoch);
-      const payloads = entries.map(([target, state], index) => [target, JSON.stringify({
-        protocol: 'exp-page-observer-v1',
-        owner: marker.dataset.expPageObserver,
-        epoch,
-        rootIndex: index,
-        rootCount: entries.length,
-        types: [...state.types].sort(),
-        added: state.added,
-        removed: state.removed,
-        href: location.href,
-        at: Date.now(),
-      })]);
-      payloads.forEach(([target, payload]) => {
-        target.dispatchEvent(new CustomEvent(PAGE_BATCH_EVENT, { bubbles: true, composed: true, detail: payload }));
-      });
-      for (const phase of Object.keys(PRESENTATION_PHASES).sort((left, right) => PRESENTATION_PHASES[left] - PRESENTATION_PHASES[right])) {
-        marker.dataset.expPageObserverPhase = phase;
-        for (const [target, payload] of payloads) {
-          target.dispatchEvent(new CustomEvent(`${PAGE_PHASE_EVENT}:${phase}`, { bubbles: true, composed: true, detail: payload }));
-        }
-        document.dispatchEvent(new CustomEvent(`${PAGE_PHASE_END_EVENT}:${phase}`, {
-          detail: JSON.stringify({
-            protocol: 'exp-page-observer-v1',
-            owner: marker.dataset.expPageObserver,
-            epoch,
-            phase,
-            rootCount: entries.length,
-            href: location.href,
-            at: Date.now(),
-          }),
-        }));
-        delete marker.dataset.expPageObserverPhase;
-      }
-    };
-    const observer = new MutationObserver(records => {
-      for (const record of records) {
-        const target = record.target?.nodeType === Node.TEXT_NODE ? record.target.parentElement : record.target;
-        queue(target, record);
-      }
-      if (!timer && pending.size) timer = setTimeout(flush, delay);
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-    return Object.freeze({ leader: true, owner: marker.dataset.expPageObserver });
-  }
-
-  function observePage(callback, options = {}) {
-    if (typeof callback !== 'function') throw new TypeError('Page observer callback must be a function');
-    ensureSharedPageObserver(options.productId || options.owner || 'core', options);
-    const listener = event => {
-      let payload;
-      try { payload = typeof event.detail === 'string' ? JSON.parse(event.detail) : event.detail; } catch { return; }
-      if (!payload || payload.protocol !== 'exp-page-observer-v1') return;
-      callback(payload, event.target instanceof Element ? event.target : document.documentElement);
-    };
-    document.addEventListener(PAGE_BATCH_EVENT, listener);
-    return () => document.removeEventListener(PAGE_BATCH_EVENT, listener);
-  }
-
-  function observePageBatch(callback, options = {}) {
-    if (typeof callback !== 'function') throw new TypeError('Page batch callback must be a function');
-    const productId = String(options.productId || options.owner || 'core').toLowerCase();
-    const contract = suiteContract(productId);
-    const requested = options.phase || contract?.presentationPhases?.[0] || 'observe';
-    const phase = normalizePresentationPhases([requested])[0] || 'observe';
-    ensureSharedPageObserver(productId, options);
-    const roots = new Map();
-    const rootEvent = `${PAGE_PHASE_EVENT}:${phase}`;
-    const endEvent = `${PAGE_PHASE_END_EVENT}:${phase}`;
-    const onRoot = event => {
-      let payload;
-      try { payload = typeof event.detail === 'string' ? JSON.parse(event.detail) : event.detail; } catch { return; }
-      if (!payload || payload.protocol !== 'exp-page-observer-v1') return;
-      const root = event.target instanceof Element ? event.target : null;
-      if (root) roots.set(root, payload);
-    };
-    const onEnd = event => {
-      let payload;
-      try { payload = typeof event.detail === 'string' ? JSON.parse(event.detail) : event.detail; } catch { return; }
-      if (!payload || payload.protocol !== 'exp-page-observer-v1' || payload.phase !== phase) return;
-      const entries = [...roots.entries()];
-      roots.clear();
-      callback(
-        Object.freeze({ ...payload }),
-        Object.freeze(entries.map(([root]) => root)),
-        Object.freeze(entries.map(([, detail]) => Object.freeze({ ...detail }))),
-      );
-    };
-    document.addEventListener(rootEvent, onRoot);
-    document.addEventListener(endEvent, onEnd);
-    return () => {
-      document.removeEventListener(rootEvent, onRoot);
-      document.removeEventListener(endEvent, onEnd);
-      roots.clear();
-    };
-  }
-
-  function observePresentationState(callback, options = {}) {
-    if (typeof callback !== 'function') throw new TypeError('Presentation state callback must be a function');
-    const source = options.source ? String(options.source).toLowerCase() : '';
-    const channel = options.channel ? String(options.channel).toLowerCase() : '';
-    const listener = event => {
-      let payload;
-      try { payload = typeof event.detail === 'string' ? JSON.parse(event.detail) : event.detail; } catch { return; }
-      if (!payload || payload.protocol !== 'exp-presentation-state-v1') return;
-      if (source && payload.source !== source) return;
-      if (channel && !payload.channels?.includes(channel)) return;
-      const target = event.target instanceof Element ? event.target : null;
-      if (target) callback(Object.freeze({ ...payload }), target);
-    };
-    document.addEventListener(PRESENTATION_STATE_EVENT, listener);
-    return () => document.removeEventListener(PRESENTATION_STATE_EVENT, listener);
-  }
-
-  function pageObserverState() {
-    const marker = pageObserverMarker();
-    return Object.freeze({
-      active: Boolean(marker),
-      owner: marker?.dataset.expPageObserver || null,
-      protocol: marker?.dataset.expPageObserverProtocol || null,
-      epoch: Number(marker?.dataset.expPageObserverEpoch || 0),
-      phase: marker?.dataset.expPageObserverPhase || null,
-    });
-  }
-
-  function registerDiagnosticsProduct(productId, productVersion, host) {
-    const result = ExtraPotionsDiagnostics.registerProduct(productId, productVersion, host);
-    if (result) result.dataset.expCoreVersion = version;
-    const contract = suiteContract(productId);
-    registerSuiteProduct({ productId, productVersion });
-    if (contract?.presentationPhases?.length) registerPresentationProvider({ productId });
-    return result;
-  }
-  function publishMenuPalette(host, theme) {
-    if (!host || !theme) return;
-    const palette = Object.fromEntries([...tokenNames,'id','skin','skinVertical','skinMode'].map(key => [key, theme[key]]));
-    const serialized = JSON.stringify(palette);
-    if (host.dataset.expMenuPalette === serialized) return;
-    host.dataset.expMenuPalette = serialized;
-    emit('menu-theme', host.dataset.productId);
-  }
-  // Every stylesheet Core injects is marked as owned by ExtraPotions so theming tools
-  // leave it alone. A <style> node carries data-exp-owned; a constructed
-  // sheet has no node, so it starts with an empty marker rule that any script on the
-  // page can read through the CSSOM.
-  const OWNED_SHEET_MARKER = '.exp-owned-sheet-marker{}';
-  function isOwnedSheet(sheet) {
-    try { return sheet?.ownerNode?.dataset?.expOwned === '1' || sheet?.cssRules?.[0]?.selectorText === '.exp-owned-sheet-marker'; } catch { return false; }
-  }
-  function injectStyle(shadow, css, data = {}) {
-    const node = document.createElement('style');
-    Object.assign(node.dataset, data);
-    node.dataset.expOwned = '1';
-    // Keep the editable handle without parsing a second copy of the adopted CSS.
-    node.type = 'text/plain';
-    node.textContent = css;
-    let sheet;
-    try {
-      sheet = new CSSStyleSheet(); sheet.replaceSync(OWNED_SHEET_MARKER + css);
-      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
-      if (!shadow.adoptedStyleSheets.includes(sheet)) throw new Error('Style adoption ignored');
-    } catch {
-      if (sheet) { try { shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets].filter(item => item !== sheet); } catch {} }
-      sheet = undefined; node.type = 'text/css';
-    }
-    shadow.append(node);
-    const observe = sheet ? new MutationObserver(() => { try { sheet.replaceSync(OWNED_SHEET_MARKER + node.textContent); } catch {} }) : null;
-    observe?.observe(node, { childList: true, characterData: true, subtree: true });
-    node.dispose = () => { observe?.disconnect(); if (sheet) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets].filter(item => item !== sheet); node.remove(); };
-    node.expSheet = sheet;
-    return node;
-  }
-  function resolveShadowRoot(target) {
-    if (target instanceof ShadowRoot) return target;
-    if (target instanceof Element) {
-      if (target.shadowRoot instanceof ShadowRoot) return target.shadowRoot;
-      const root = target.getRootNode?.();
-      if (root instanceof ShadowRoot) return root;
-    }
-    return null;
-  }
-  function applyMatteToggleChrome(target) {
-    const shadow = resolveShadowRoot(target);
-    if (!shadow) return false;
-    if (shadow.querySelector('style[data-exp-matte-toggle-chrome]')) return true;
-    injectStyle(shadow, MATTE_TOGGLE_CHROME_CSS, { expMatteToggleChrome: '1' });
-    return true;
-  }
-  function applyTwoColumnSettingsGrid(container) {
-    if (!(container instanceof HTMLElement)) return false;
-    const root = resolveShadowRoot(container);
-    if (root && !root.querySelector('style[data-exp-settings-grid]')) {
-      injectStyle(root, '[data-exp-settings-grid="two-column"]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;column-gap:0!important}[data-exp-settings-grid="two-column"]>*{grid-column:1/-1!important;min-width:0!important}[data-exp-settings-grid="two-column"]>[data-exp-grid-cell="compact"]{grid-column:1/-1!important}', { expSettingsGrid: '1' });
-    }
-    container.dataset.expSettingsGrid = 'two-column';
-    if (root) applyMatteToggleChrome(root);
-    return true;
-  }
-  function applyContentDrivenMenuLayout(shadow) {
-    if (!(shadow instanceof ShadowRoot)) return false;
-    shadow.host.dataset.expContentDrivenMenu = '1';
-    if (!shadow.querySelector('style[data-exp-content-driven-menu]')) {
-      injectStyle(shadow, '.fl-tool-body .action.warn{border-color:#cb6868!important;background:#402020!important;color:#ffd7d7!important}.fl-tool-body .action.warn:hover{background:#582828!important;color:#fff!important}:host([data-exp-content-driven-menu="1"]) :is(.panel,#mb-dock,[data-exp-part="dock"]){height:auto!important;min-height:0!important}:host([data-exp-content-driven-menu="1"]) :is(.fl-tool-body,.panel-body,.route-body){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}:host([data-exp-content-driven-menu="1"]) :is(.fl-tool-header,.panel-head,.route,.nav-item,.group>summary){height:auto!important;min-height:0!important;white-space:normal!important}:host([data-exp-content-driven-menu="1"]) :is(.fl-tool-title,.label,.setting-label,.setting-value,.copy strong,.copy .label){overflow:visible!important;text-overflow:clip!important;white-space:normal!important;word-break:normal!important;overflow-wrap:anywhere!important}:host([data-exp-content-driven-menu="1"]) :is(.row,.mini-row,.setting-row){height:auto!important;min-height:0!important;align-items:center!important}:host([data-exp-content-driven-menu="1"]) :is(.group,.section,.panel-body:not(.hidden)){grid-template-columns:minmax(0,1fr)!important}:host([data-exp-content-driven-menu="1"]) :is(.group,.section,.panel-body:not(.hidden))>*{grid-column:1/-1!important}.fl-tool-body .row:has(>select){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)!important;min-width:0!important}.fl-tool-body .row>select{width:100%!important;min-width:0!important;max-width:100%!important}', { expContentDrivenMenu: '1' });
-    }
-    applyMatteToggleChrome(shadow);
-    return true;
-  }
-  function edgeTabs() { return flyoutState().tabs; }
-  function layoutGrid() {
-    const order = read(GRID_ORDER, []);
-    const sorted = [...document.querySelectorAll('[data-exp-product-launcher="1"]')].sort((a,b) => {
-      const ai = Array.isArray(order) ? order.indexOf(a.dataset.productId) : -1;
-      const bi = Array.isArray(order) ? order.indexOf(b.dataset.productId) : -1;
-      if (ai !== bi) return ai < 0 ? 1 : bi < 0 ? -1 : ai - bi;
-      const ap = Number(a.dataset.launcherPriority || 0);
-      const bp = Number(b.dataset.launcherPriority || 0);
-      return bp - ap || a.dataset.productId.localeCompare(b.dataset.productId);
-    });
-    // Edge tabs are one column, a tab and its gap apart; the older grid is three 56px columns.
-    const tabs = edgeTabs(), pitch = tabs ? TAB_PITCH : 56;
-    const assign = (node, slot, span = 1) => {
-      const row = Math.floor(slot / 3), column = slot % 3;
-      Object.assign(node.dataset, { launcherSlot:String(slot), launcherRow:String(row), launcherColumn:String(column), launcherSpan:String(span) });
-      node.style.setProperty('--exp-launcher-x', column * 56 + 'px');
-      node.style.setProperty('--exp-launcher-y', row * pitch + 'px');
-      node.style.setProperty('--exp-launcher-offset', row * pitch + 'px');
-    };
-    // Dropper's progress card spans the space to the left of the launchers, so while any launcher
-    // reserves rows, every launcher stacks in the right-hand column where nothing can cover it.
-    const stacked = tabs || sorted.some(node => Number(node.dataset.launcherReservedRows) > 0);
-    sorted.forEach((node, index) => assign(node, stacked ? index * 3 : index));
-    const ids = sorted.map(node => node.dataset.productId);
-    const known = new Set(Object.keys(SUITE_PRODUCTS));
-    const completeSuite = ids.filter(id => known.has(id)).length === known.size;
-    // Do not turn userscript injection timing into a saved preference. A fresh
-    // install stays priority-sorted until either the complete suite is present
-    // or the user explicitly reorders the visible launchers.
-    // Products that have not loaded yet, or are switched off in the userscript manager, keep their place.
-    const kept = Array.isArray(order) ? order.filter(id => typeof id === 'string') : [];
-    const next = [...kept, ...ids.filter(id => !kept.includes(id))];
-    if ((kept.length || completeSuite) && JSON.stringify(next) !== JSON.stringify(order)) write(GRID_ORDER, next);
-  }
-  // The single source of launcher coordinates for every product: the saved group position
-  // (GRID_DELTA) plus the launcher's grid cell. Products position their launcher from this.
-  function launcherPlacement(host) {
-    const state = flyoutState();
-    if (state.active) {
-      // Every product launcher is a tile: hidden while the flyout is closed, in the flyout row while it is open.
-      const { hub, panel } = flyoutBand(state);
-      const index = Math.max(0, state.order.indexOf(host?.dataset?.productId));
-      const left = panel.left + 1 + FLYOUT_PAD + index * (FLYOUT_TILE + FLYOUT_GAP);
-      document.documentElement.dataset.expLauncherAnchor = hub.anchor;
-      return { top: panel.top + 1 + FLYOUT_PAD, right: viewWidth() - left - FLYOUT_TILE, anchor: hub.anchor, delta: savedDelta(), flyout: true, size: FLYOUT_TILE };
-    }
-    const single = singleSlot(state);
-    if (single) {
-      document.documentElement.dataset.expLauncherAnchor = 'top';
-      const left = state.row ? state.row.left + Math.max(0, state.order.indexOf(host?.dataset?.productId)) * (state.row.size + state.row.gap) : single.hub.left;
-      return { top: single.hub.top, right: viewWidth() - left - single.hub.size, anchor: 'top', delta: savedDelta(), site: true, size: single.hub.size };
-    }
-    const { offset, x } = launcherCell(host);
-    const delta = savedDelta();
-    const origin = innerHeight-60+delta, anchor = origin <= (innerHeight-48)/2 ? 'top':'bottom';
-    document.documentElement.dataset.expLauncherAnchor = anchor;
-    if (state.tabs) {
-      // A tab on the window's right edge. The bottom-anchored stack keeps the older launcher's bottom line.
-      const base = anchor === 'top' ? origin + offset : origin + 48 - TAB_HEIGHT - offset;
-      return { top: Math.max(8, Math.min(innerHeight-TAB_HEIGHT-8, base)) + siteControlShift(origin, anchor), right: 0, anchor, delta, tab: true, width: TAB_WIDTH, height: TAB_HEIGHT };
-    }
-    const top = Math.max(8, Math.min(innerHeight-56, anchor === 'top' ? origin+offset : origin-offset));
-    return { top: top + siteControlShift(origin, anchor), right: 12+x, anchor, delta };
-  }
-  function launcherCell(host) {
-    const style = getComputedStyle(host);
-    return { offset: parseFloat(style.getPropertyValue('--exp-launcher-offset')) || 0, x: parseFloat(style.getPropertyValue('--exp-launcher-x')) || 0 };
-  }
-  // Site controls the launchers must not cover: controls that stay put while the page scrolls (a fixed chat
-  // button) and the controls in the page's header. Content that scrolls under the launchers is not avoided,
-  // or the group would jump around while scrolling.
-  const SITE_CONTROL = 'a[href],button,input,select,textarea,summary,iframe,[role=button],[role=link],[role=menuitem],[role=tab]';
-  const SITE_CONTROL_CLEARANCE = 8;
-  let shiftMemo = null, groupDragging = false;
-  function pinnedControlAt(x, y) {
-    let hit = document.elementsFromPoint(x, y).find(node => node !== document.documentElement && node !== document.body && !registrations.has(node) && !node.closest('[data-exp-product-launcher]'));
-    // A site widget drawn in an open shadow root (Allbirds' "Shop Deals") hit-tests as its host; look inside.
-    for (let depth = 0, inner; hit?.shadowRoot && depth < 4 && (inner = hit.shadowRoot.elementsFromPoint(x, y).find(node => node.getRootNode() === hit.shadowRoot)); depth++) hit = inner;
-    const up = node => node.parentElement || (node.parentNode instanceof ShadowRoot ? node.parentNode.host : null);
-    let control = null;
-    for (let node = hit; node; node = up(node)) {
-      if (registrations.has(node) || node.matches('[data-exp-product-launcher]')) return null;
-      if (!control && node.matches(SITE_CONTROL)) control = node;
-    }
-    if (!control) return null;
-    let scrolls = false;
-    for (let node = control; node && node !== document.body && node !== document.documentElement; node = up(node)) {
-      if (node.matches('[role=banner]') || (node.matches('header') && !node.parentElement?.closest('article,aside,main,nav,section'))) return control;
-      const style = getComputedStyle(node);
-      const scroller = node !== control && /auto|scroll/.test(style.overflowY) && node.scrollHeight > node.clientHeight;
-      // An app that scrolls inside a container covering the whole window: its content is the page.
-      if (scroller && node.clientWidth >= innerWidth * .9 && node.clientHeight >= innerHeight * .9) return null;
-      scrolls ||= scroller;
-      if (style.position === 'fixed') return control;
-      // A sticky bar (a header, a toolbar) stays put; a tall sticky column (Reddit's sidebar) is page content.
-      if (style.position === 'sticky') return node.getBoundingClientRect().height <= innerHeight * .25 ? control : null;
-    }
-    // A window that never scrolls (Twitch signed out) keeps everything outside its scrolling containers in place.
-    const page = document.scrollingElement || document.documentElement;
-    return !scrolls && page.scrollHeight <= page.clientHeight + 1 ? control : null;
-  }
-  function controlsUnder(box) {
-    // Each sample is a full hit test, so the grid is as coarse as the smallest control worth avoiding allows.
-    const found = new Set(), step = 16;
-    for (let y = box.top; y <= box.bottom; y += step) for (let x = box.left; x <= box.right; x += step) {
-      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
-      const control = pinnedControlAt(x, y);
-      if (control) found.add(control);
-    }
-    return [...found].map(node => node.getBoundingClientRect()).filter(r => r.width && r.height);
-  }
-  // One vertical shift for the whole group, so order and spacing stay as the user arranged them.
-  // It is never written to the saved position, and it is recomputed when the page changes.
-  function siteControlShift(origin, anchor) {
-    if (groupDragging) return 0;
-    const now = performance.now();
-    if (shiftMemo && shiftMemo.origin === origin && now - shiftMemo.at < 1000) return shiftMemo.value;
-    // Every launcher cell: a column of tabs on the edge, or the older grid 12px in from it.
-    const cells = [...document.querySelectorAll('[data-exp-product-launcher="1"]')].map(launcherCell);
-    if (!cells.length) return 0;
-    const tabs = flyoutState().tabs, c = SITE_CONTROL_CLEARANCE;
-    const tops = cells.map(cell => tabs ? Math.max(8, Math.min(innerHeight-TAB_HEIGHT-8, anchor === 'top' ? origin+cell.offset : origin+48-TAB_HEIGHT-cell.offset)) : Math.max(8, Math.min(innerHeight-56, anchor === 'top' ? origin+cell.offset : origin-cell.offset)));
-    const group = tabs
-      ? { top: Math.min(...tops) - c, bottom: Math.max(...tops) + TAB_HEIGHT + c, right: innerWidth, left: innerWidth - TAB_REACH - c }
-      : { top: Math.min(...tops) - c, bottom: Math.max(...tops) + 48 + c, right: innerWidth - 12 + c, left: innerWidth - 12 - 48 - Math.max(...cells.map(cell => cell.x)) - c };
-    const at = s => ({ ...group, top: group.top + s, bottom: group.bottom + s });
-    const fits = s => at(s).top >= 8 - c && at(s).bottom <= innerHeight - 8 + c;
-    const hits = (s, blockers) => blockers.some(b => b.left < group.right && b.right > group.left && b.top < at(s).bottom && b.bottom > at(s).top);
-    let blockers = [], value = 0;
-    for (let round = 0; round < 4; round++) {
-      const more = controlsUnder(at(value));
-      if (!more.length) break;
-      blockers = blockers.concat(more);
-      const candidates = [0, ...blockers.flatMap(b => [b.top - group.bottom, b.bottom - group.top])].filter(s => fits(s) && !hits(s, blockers));
-      if (!candidates.length) { value = 0; break; }
-      value = candidates.reduce((best, s) => Math.abs(s) < Math.abs(best) ? s : best);
-    }
-    shiftMemo = { origin, at: now, value };
-    return value;
-  }
-  // Chat buttons and sticky headers come and go after load, so the shift is rechecked once page changes and
-  // scrolling pause, and at most every 2s while they go on (an infinite feed never pauses). Each check hit-tests a
-  // grid of points, so rechecking on every change made scrolling a long page slow. Launchers move only when the
-  // shift changes.
-  const SITE_CHECK_PAUSE = 300, SITE_CHECK_MAX_WAIT = 2000;
-  // A page that keeps changing (rotating adverts, tickers) but gives the same answer each time is checked less and
-  // less often, up to every 4s; the first check that finds a different answer returns to the normal pace. A hidden
-  // tab is not checked at all: the next change after it is shown again checks it.
-  const SITE_CHECK_GAP_MAX = 4000;
-  let siteCheckTimer = 0, siteCheckDue = 0, siteCheckLast = 0, siteCheckGap = 0;
-  function recheckSiteControls() {
-    const now = performance.now();
-    if (!siteCheckTimer) siteCheckDue = now + SITE_CHECK_MAX_WAIT;
-    clearTimeout(siteCheckTimer);
-    siteCheckTimer = setTimeout(() => {
-      siteCheckTimer = 0;
-      const host = document.querySelector('[data-exp-product-launcher="1"]');
-      if (!host || groupDragging || document.hidden) return;
-      const before = shiftMemo ? shiftMemo.value : 0;
-      shiftMemo = null;
-      const delta = savedDelta();
-      const origin = innerHeight-60+delta, value = siteControlShift(origin, origin <= (innerHeight-48)/2 ? 'top':'bottom');
-      siteCheckLast = performance.now();
-      siteCheckGap = value !== before ? 0 : Math.min(SITE_CHECK_GAP_MAX, Math.max(1000, siteCheckGap * 2));
-      if (value !== before) emit('launcher-site-controls', 'core');
-    }, Math.max(0, Math.min(SITE_CHECK_PAUSE, siteCheckDue - now), siteCheckLast + siteCheckGap - now));
-  }
-  // Restores the default launcher order and group position for every product.
-  // Shared geometry for menus and notices: the launcher that owns them, the left edge of the launcher grid,
-  // and any visible surface a product marks with data-exp-reserved (Dropper's progress card).
-  function surfaceGeometry(host, ignoredSurface = null) {
-    const launcherOf = node => node?.shadowRoot?.querySelector('[data-exp-part="launcher"],.launcher');
-    const own = launcherOf(host)?.getBoundingClientRect();
-    if (!own || !own.width) return null;
-    const hosts = [...document.querySelectorAll('[data-exp-product-launcher="1"]')];
-    const launchers = hosts.map(node => launcherOf(node)?.getBoundingClientRect()).filter(box => box?.width && box?.height);
-    // A reserved surface never reaches into the launcher column: a product that marks a whole row holding
-    // its launcher gets the same geometry as one that marks only the card beside it.
-    const columnLeft = Math.min(...launchers.map(box => box.left));
-    const reservedBoxes = hosts.flatMap(node => [...(node.shadowRoot?.querySelectorAll('[data-exp-reserved]') || [])]).filter(node=>node!==ignoredSurface&&!ignoredSurface?.contains(node))
-      .map(node => node.getBoundingClientRect()).filter(box => box.width && box.height)
-      .map(box => ({ top:box.top, bottom:box.bottom, left:box.left, right:box.left < columnLeft ? Math.min(box.right, columnLeft - 8) : box.right }))
-      .filter(box => box.right > box.left);
-    const reserved = reservedBoxes.length ? reservedBoxes.reduce((all, box) => ({ top:Math.min(all.top, box.top), bottom:Math.max(all.bottom, box.bottom), left:Math.min(all.left, box.left), right:Math.max(all.right, box.right) })) : null;
-    const gridLeft = Math.min(own.left, ...launchers.map(box => box.left), ...reservedBoxes.map(box => box.left));
-    const anchorTop = document.documentElement.dataset.expLauncherAnchor === 'top';
-    return { own, launchers, reserved, gridLeft, anchorTop };
-  }
-  // The single menu placement for every product, in order of preference:
-  // 1. Directly above a reserved surface such as Dropper's progress card (below it when the launchers are
-  //    anchored at the top), sharing its right edge, so the menu covers neither it nor any launcher.
-  // 2. Beside the launcher grid, lined up with the launcher that opened it.
-  // 3. Above or below the grid when the window is too narrow for either.
-  function placeMenu(host, panel, preferredWidth = 312) {
-    // An embedded progress card moves with this menu; it is not an external obstacle.
-    const geometry = surfaceGeometry(host, panel);
-    if (!geometry) return null;
-    const { own, reserved, gridLeft, anchorTop } = geometry;
-    // A product stylesheet may still size its menu; decide using the width the menu actually renders at.
-    panel.style.width = Math.max(0, Math.min(preferredWidth, innerWidth - 24)) + 'px';
-    const width = panel.offsetWidth || preferredWidth;
-    Object.assign(panel.style, { left:'auto', bottom:'auto' });
-    // Shared chrome has an !important viewport cap. The available space beside
-    // the launcher can be smaller, so placement must own the winning height limit.
-    const limitHeight = height => panel.style.setProperty('max-height', Math.max(0, height) + 'px', 'important');
-    const finish = (side, right, top, h) => {
-      top = Math.round(Math.max(8, Math.min(innerHeight - h - 8, top)));
-      Object.assign(panel.style, { right:Math.round(right)+'px', top:top+'px' });
-      host.dataset.menuSide = side;
-      return { top, right:Math.round(right), width, side };
-    };
-    const slot = slotBand();
-    if (slot) {
-      // From the flyout or a site slot: right-aligned 8px from the window edge, beyond the launcher and its open flyout.
-      const blocks=reserved&&reserved.left<innerWidth-8&&reserved.right>innerWidth-8-width;
-      const edge=blocks?(slot.down?Math.max(slot.bottom,reserved.bottom):Math.min(slot.top,reserved.top)):(slot.down?slot.bottom:slot.top);
-      const room = slot.down ? innerHeight - edge - 16 : edge - 16;
-      // In very short windows the open menu takes the viewport; Close/Escape restores the card and flyout.
-      if(room<160){limitHeight(innerHeight-16);return finish('viewport',8,8,panel.offsetHeight);}
-      limitHeight(room);
-      const h = panel.offsetHeight;
-      host.dataset.openDirection = slot.down ? 'down' : 'up';
-      return finish('flyout', 8, slot.down ? edge + 8 : edge - 8 - h, h);
-    }
-    if (reserved) {
-      const blockers=geometry.launchers.filter(box=>box.left<reserved.right&&box.right>reserved.right-width);
-      const edge=anchorTop?Math.max(reserved.bottom,...blockers.map(box=>box.bottom)):Math.min(reserved.top,...blockers.map(box=>box.top));
-      const room = anchorTop ? innerHeight - edge - 16 : edge - 16;
-      if (room >= 200 && reserved.right - 8 >= width) {
-        limitHeight(room);
-        const h = panel.offsetHeight;
-        host.dataset.openDirection = anchorTop ? 'down' : 'up';
-        return finish('reserved', innerWidth - reserved.right, anchorTop ? edge + 8 : edge - 8 - h, h);
-      }
-    }
-    if (gridLeft - 16 >= width) {
-      limitHeight(innerHeight - 16);
-      const h = panel.offsetHeight;
-      host.dataset.openDirection = 'down';
-      return finish('beside', innerWidth - gridLeft + 8, anchorTop ? own.top : own.bottom - h, h);
-    }
-    // Stacked menus clear the launcher and any reserved surface in its row.
-    const band = [...geometry.launchers, ...(reserved ? [reserved] : [])].filter(box => box.left < innerWidth - 12 && box.right > innerWidth - 12 - width)
-      .reduce((all, box) => ({ top:Math.min(all.top, box.top), bottom:Math.max(all.bottom, box.bottom) }), { top:own.top, bottom:own.bottom });
-    const below = innerHeight - band.bottom - 16, above = band.top - 16;
-    // In a very short window neither side has room: the open menu takes the viewport, as it does from a site slot.
-    if (Math.max(above, below) < 160) { limitHeight(innerHeight - 16); host.dataset.openDirection = 'down'; return finish('viewport', 8, 8, panel.offsetHeight); }
-    const up = anchorTop ? below < 160 && above > below : !(above < 160 && below > above);
-    limitHeight(up ? above : below);
-    const h = panel.offsetHeight;
-    host.dataset.openDirection = up ? 'up' : 'down';
-    return finish('stacked', 12, up ? band.top - h - 8 : band.bottom + 8, h);
-  }
-  // The single placement for update and changelog notices. With a menu open, the notice stacks beyond it
-  // (above it, or below it when the launchers are anchored at the top) and shares its right edge; when the
-  // window is too short for that, it sits beside the menu, on its left, instead of overlapping it. With no
-  // menu open it takes the menu's place: above a reserved surface, or beside the launcher grid.
-  // Notices stay above the iPhone home indicator: env(safe-area-inset-bottom), read through one hidden probe.
-  // A page, or a test, can supply the inset with --exp-safe-area-bottom on <html>.
-  let safeAreaProbe = null;
-  function safeAreaBottom() {
-    try {
-      if (!safeAreaProbe?.isConnected) {
-        safeAreaProbe = document.createElement('div');
-        safeAreaProbe.dataset.expOwned = '1';
-        safeAreaProbe.setAttribute('aria-hidden', 'true');
-        safeAreaProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:0 0 var(--exp-safe-area-bottom,env(safe-area-inset-bottom,0px)) 0';
-        document.documentElement.append(safeAreaProbe);
-      }
-      return Math.max(0, parseFloat(getComputedStyle(safeAreaProbe).paddingBottom) || 0);
-    } catch { return 0; }
-  }
-  function placeNotice(host, notice, panel = null) {
-    const geometry = surfaceGeometry(host, notice);
-    if (!geometry) return null;
-    const { own, reserved, gridLeft, anchorTop } = geometry;
-    const width = notice.offsetWidth || 260;
-    const height = notice.offsetHeight || notice.scrollHeight || 72;
-    const menu = panel && !panel.hidden && panel.getClientRects().length ? panel.getBoundingClientRect() : null;
-    const floor = innerHeight - safeAreaBottom();
-    let right, top;
-    if (menu?.width && menu?.height) {
-      const beyond = anchorTop ? menu.bottom + 8 : menu.top - height - 8;
-      const fits = anchorTop ? beyond + height <= floor - 8 : beyond >= 8;
-      if (fits) {
-        right = menu.right;
-        top = beyond;
-      } else if (menu.left - 8 - width >= 8) {
-        // A short window leaves no room beyond the menu: sit beside it instead, on the side away from the
-        // launchers, lined up with the menu's edge nearest them, so nothing overlaps.
-        right = menu.left - 8;
-        top = anchorTop ? menu.top : menu.bottom - height;
-      } else {
-        right = menu.right;
-        top = anchorTop ? menu.top - height - 8 : menu.bottom + 8;
-      }
-    } else if (slotBand()) {
-      const band = slotBand();
-      right = viewWidth() - 8;
-      top = clearReserved(band.down ? band.bottom + 8 : band.top - height - 8, height, right - width, right, band.down, notice);
-    } else if (reserved && reserved.right - 8 >= width) {
-      right = reserved.right;
-      top = anchorTop ? reserved.bottom + 8 : reserved.top - height - 8;
-    } else if (gridLeft - 16 >= width) {
-      right = gridLeft - 8;
-      top = anchorTop ? own.top : own.bottom - height;
-    } else {
-      right = own.right;
-      top = anchorTop ? own.bottom + 8 : own.top - height - 8;
-    }
-    const left = Math.round(Math.max(8, Math.min(innerWidth - width - 8, right - width)));
-    top = Math.round(Math.max(8, Math.min(floor - height - 8, top)));
-    notice.style.setProperty('left', left + 'px', 'important');
-    notice.style.setProperty('right', 'auto', 'important');
-    notice.style.setProperty('top', top + 'px', 'important');
-    notice.style.setProperty('bottom', 'auto', 'important');
-    return { left, top };
-  }
-  // Every launcher host is its own top-layer popover, and the top layer stacks in the order popovers were
-  // shown (product load order), not by z-index. Whenever a menu opens, re-show its host so the open menu
-  // sits above every other launcher. Any product that announces exp-core:menu-open gets this for free.
-  function raiseOpenMenuHost() {
-    // With several products a menu belongs to the flyout: opening one any way (a tile, a shortcut, a product
-    // call) shows the flyout with that product selected.
-    if (flyoutState().active) { if (!setFlyoutOpen(true)) restackFlyout(); return; }
-    const id = document.documentElement.getAttribute('data-exp-open-menu');
-    const host = [...document.querySelectorAll('[data-exp-product-launcher="1"]')].find(node => node.dataset.productId === id);
-    if (!host || typeof host.hidePopover !== 'function') return;
-    try { if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); } catch {}
-  }
-  // Flyout launcher: with two or more products on a page, one shared launcher (the hub, owned by the lead
-  // product's host) opens a row of tiles, and each tile is that product's own launcher. Every Core copy derives
-  // the same state from host attributes; the open state lives on <html> as data-exp-flyout-open.
-  const FLYOUT_ACCENTS = Object.freeze({ dropper:'#bc94f5', ward:'#5fd9a0', thread:'#ff7636' });
-  const FLYOUT_NAMES = Object.freeze({ dropper:'Dropper', ward:'WARD', thread:'THREAD' });
-  const FLYOUT_TILE = 40, FLYOUT_GAP = 6, FLYOUT_PAD = 7;
-  // Edge tab: 34x44 drawn, 44px of reach from the edge for touch, 4px between stacked tabs.
-  const TAB_WIDTH = 34, TAB_HEIGHT = 44, TAB_REACH = 44, TAB_PITCH = 48;
-  const launcherHosts = () => [...document.querySelectorAll('[data-exp-product-launcher="1"]')];
-  const hostLauncher = host => host?.shadowRoot?.querySelector('[data-exp-part="launcher"],.launcher') || null;
-  function flyoutState() {
-    const hosts = launcherHosts();
-    const row = hosts.length === 1 || (hosts.length > 1 && hosts.every(host => host.dataset.expFlyout === ExpLauncherFlyout.PROTOCOL)) ? siteRow(hosts.length) : null;
-    // Away from a site's own slot the products are edge tabs; the flyout serves a slot too small for a row of icons.
-    const slot = row ? null : siteSlot();
-    const active = !row && Boolean(slot) && ExpLauncherFlyout.flyoutActive(hosts);
-    const tabs = !row && !slot && ExpLauncherFlyout.tabsReady(hosts);
-    return { hosts, active, tabs, row, lead: active ? ExpLauncherFlyout.leadProduct(hosts) : '', order: active || row ? ExpLauncherFlyout.flyoutOrder(hosts) : [], open: active && document.documentElement.dataset.expFlyoutOpen === '1' };
-  }
-  // A top bar with room for every product's icon side by side (Twitch); otherwise null and the flyout is used.
-  function siteRow(count) {
-    const row = siteSlot()?.row;
-    if (!row || !count) return null;
-    const left = row.right - count * row.size - (count - 1) * row.gap;
-    return left >= row.minLeft ? { left, top: row.top, size: row.size, gap: row.gap } : null;
-  }
-  // innerWidth counts a classic page scrollbar (or a reserved gutter); fixed-position parts live in the
-  // narrower area beside it, so the flyout measures that area with a fixed probe inside a launcher host.
-  let viewProbe = null;
-  function viewWidth() {
-    if (!viewProbe?.isConnected) {
-      const root = document.querySelector('[data-exp-product-launcher="1"]')?.shadowRoot;
-      if (!root) return innerWidth;
-      viewProbe = document.createElement('div'); viewProbe.className = 'exp-view-probe'; viewProbe.setAttribute('aria-hidden', 'true');
-      viewProbe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
-      root.append(viewProbe);
-    }
-    return viewProbe.getBoundingClientRect().width || innerWidth;
-  }
-  // Visible surfaces a product marks reserved (Dropper's progress strip under the top bar): a notice in the
-  // slot's column moves past them instead of covering them. A hidden strip takes no room.
-  function clearReserved(top, height, left, right, down, ignoredSurface = null) {
-    const boxes = [...document.querySelectorAll('[data-exp-product-launcher="1"]')]
-      .flatMap(host => [...(host.shadowRoot?.querySelectorAll('[data-exp-reserved]') || [])])
-      .filter(node => node !== ignoredSurface && getComputedStyle(node).visibility !== 'hidden')
-      .map(node => node.getBoundingClientRect()).filter(box => box.width && box.height && box.left < right && box.right > left)
-      .sort((a, b) => down ? a.top - b.top : b.bottom - a.bottom);
-    for (const box of boxes) if (box.top < top + height && box.bottom > top) top = down ? box.bottom + 8 : box.top - height - 8;
-    return top;
-  }
-  // The saved group position, measured from the bottom corner. Tabs that were never moved start a fifth of the
-  // way down the window, below a site's header.
-  function savedDelta() {
-    const saved = Number(read(GRID_DELTA,0)) || 0;
-    const value = !saved && flyoutState().tabs ? Math.max(64, Math.round(innerHeight * .2)) - (innerHeight-60) : saved;
-    return Math.max(8-(innerHeight-60), Math.min(4, value));
-  }
-  // The shared launcher sits in the site's slot when it has one, otherwise in the bottom-right corner.
-  function flyoutHubBox() {
-    const slot = siteSlot();
-    if (slot) return { left:slot.left, top:slot.top, size:FLYOUT_TILE, anchor:'top', site:true };
-    const origin = innerHeight-60+savedDelta(), anchor = origin <= (innerHeight-48)/2 ? 'top' : 'bottom';
-    return { left:viewWidth()-12-48, top:Math.max(8, Math.min(innerHeight-56, origin)) + siteControlShift(origin, anchor), size:48, anchor, site:false };
-  }
-  function flyoutPanelBox(hub, count) {
-    const width = 2 + FLYOUT_PAD*2 + FLYOUT_TILE*count + FLYOUT_GAP*Math.max(0, count-1), height = 2 + FLYOUT_PAD*2 + FLYOUT_TILE;
-    const left = Math.max(8, Math.min(viewWidth() - 8 - width, hub.left + hub.size - width));
-    const top = hub.anchor === 'top' ? hub.top + hub.size + 6 : hub.top - 6 - height;
-    return { left, top, width, height, right:left+width, bottom:top+height };
-  }
-  function flyoutBand(state = flyoutState()) {
-    const hub = flyoutHubBox(), panel = flyoutPanelBox(hub, state.order.length);
-    // A closed flyout takes no room: menus and notices line up with the launcher alone.
-    const room = state.open ? panel : { top:hub.top, bottom:hub.top + hub.size };
-    return { hub, panel, top:Math.min(hub.top, room.top), bottom:Math.max(hub.top+hub.size, room.bottom), down:hub.anchor === 'top' };
-  }
-  // Sites with a better home for the launcher than the corner, one row per site. A slot that is missing, hidden
-  // (theater mode, fullscreen) or too narrow returns null and the launcher uses the corner.
-  const visibleBox = node => { const box = node.getBoundingClientRect(); if (box.width < 1 || box.height < 1) return null; const style = getComputedStyle(node); return style.visibility === 'hidden' || style.display === 'none' ? null : box; };
-  // Twitch: the top bar between the search box and the first icon of the right-hand group. Twitch keeps a
-  // zero-size Search button in that group and collapses search to an icon on narrow windows; both are ignored.
-  // Theater mode and fullscreen hide the bar with style changes the page observer does not watch, so the slot's
-  // container is watched for size changes instead (hiding it resizes it to zero).
-  let slotWatch = null, watchedSlotNode = null;
-  function watchSlotNode(node) {
-    if (node === watchedSlotNode || typeof ResizeObserver !== 'function') return;
-    slotWatch ??= new ResizeObserver(() => { slotMemo = null; scheduleGrid(); });
-    if (watchedSlotNode) slotWatch.unobserve(watchedSlotNode);
-    watchedSlotNode = node; if (node) slotWatch.observe(node);
-  }
-  function twitchSlot() {
-    const bar = document.querySelector('nav[data-a-target="top-nav-container"] .top-nav__menu');
-    if (bar) watchSlotNode(bar);
-    return bar && bar.children.length >= 3 ? topBarSlot(bar, bar.children[1], bar.children[2], 'input[type="search"],input[data-a-target="tw-input"]') : null;
-  }
-  // Kick: the same place in its wide-window top bar (collapse and logo, centred search, then its icons last).
-  // Narrow windows swap in a different bar, and theater mode hides it; both leave the launcher in the corner.
-  function kickSlot() {
-    const search = 'input[data-testid="search"]';
-    const bar = [...document.querySelectorAll('nav')].find(node => node.querySelector(search) && visibleBox(node)) || null;
-    if (bar) watchSlotNode(bar);
-    const middle = bar && [...bar.children].find(child => child.querySelector(search)), right = bar?.lastElementChild;
-    return middle && right && right !== middle ? topBarSlot(bar, middle, right, search) : null;
-  }
-  // The slot sits between the search box (in `middle`) and the first icon in `iconGroup`.
-  function topBarSlot(bar, middle, iconGroup, searchSelector) {
-    const barBox = visibleBox(bar);
-    if (!barBox || barBox.height < 40 || barBox.top < -1 || barBox.top > 8) return null;
-    const search = [...middle.querySelectorAll(searchSelector)].map(visibleBox).filter(Boolean);
-    if (!search.length) return null;
-    // Theater mode draws the player over the bar, which keeps its size: the bar must be on top where search is.
-    const probe = document.elementFromPoint(search[0].left + search[0].width / 2, search[0].top + search[0].height / 2);
-    if (!probe || !bar.contains(probe)) return null;
-    const searchEnd = Math.max(...[...middle.querySelectorAll('input,button,a')].map(visibleBox).filter(Boolean).map(box => box.right));
-    const icons = [...iconGroup.querySelectorAll('button,a,input')].map(visibleBox).filter(Boolean);
-    if (!icons.length) return null;
-    const right = Math.min(...icons.map(box => box.left)) - 16, left = right - FLYOUT_TILE;
-    if (left < searchEnd + 8) return null;
-    // Product icons in a row match the size of Twitch's own first icon button.
-    const first = icons.reduce((a, b) => a.left <= b.left ? a : b), size = Math.round(Math.max(28, Math.min(40, first.height)));
-    return { left, top: Math.round(barBox.top + (barBox.height - FLYOUT_TILE) / 2), row: { right, minLeft: searchEnd + 8, size, gap: 8, top: Math.round(barBox.top + (barBox.height - size) / 2) } };
-  }
-  const SITE_SLOTS = Object.freeze([{ host:/(^|\.)twitch\.tv$/, find:twitchSlot },{ host:/(^|\.)kick\.com$/, find:kickSlot }]);
-  let slotMemo = null, frozenSlot;
-  function siteSlot() {
-    // While the flyout is open the launcher stays put, so the open flyout never jumps under the pointer.
-    if (frozenSlot !== undefined && document.documentElement.dataset.expFlyoutOpen === '1') return frozenSlot;
-    const now = performance.now();
-    if (!slotMemo || now - slotMemo.at > 150 || slotMemo.width !== innerWidth || slotMemo.height !== innerHeight) {
-      const row = SITE_SLOTS.find(entry => entry.host.test(location.hostname));
-      let slot = null;
-      try { slot = row ? row.find() : null; } catch {}
-      slotMemo = { at:now, width:innerWidth, height:innerHeight, slot };
-    }
-    frozenSlot = document.documentElement.dataset.expFlyoutOpen === '1' ? slotMemo.slot : undefined;
-    return slotMemo.slot;
-  }
-  // One product in a site slot: its own launcher sits there at tile size and its menu drops below it.
-  function singleSlot(state = flyoutState()) {
-    if (state.active) return null;
-    const row = state.row;
-    if (row) { const width = state.hosts.length * row.size + (state.hosts.length - 1) * row.gap; return { hub:{ left:row.left, top:row.top, size:row.size, width, anchor:'top', site:true, row:true }, panel:null, top:row.top, bottom:row.top + row.size, down:true }; }
-    if (state.hosts.length !== 1) return null;
-    const slot = siteSlot();
-    return slot ? { hub:{ ...slot, size:FLYOUT_TILE, anchor:'top', site:true }, panel:null, top:slot.top, bottom:slot.top + FLYOUT_TILE, down:true } : null;
-  }
-  function slotBand(state = flyoutState()) { return state.active ? flyoutBand(state) : singleSlot(state); }
-  function setFlyoutOpen(value) {
-    const root = document.documentElement, was = root.dataset.expFlyoutOpen === '1';
-    value = Boolean(value) && flyoutState().active;
-    if (was === value) return false;
-    if (value) { frozenSlot = undefined; siteSlot(); root.dataset.expFlyoutOpen = '1'; frozenSlot = slotMemo?.slot ?? null; } else { delete root.dataset.expFlyoutOpen; frozenSlot = undefined; slotMemo = null; }
-    syncFlyout();
-    if (value) restackFlyout(); else document.dispatchEvent(new Event('exp-core:flyout-close'));
-    emit('flyout', 'core');
-    return true;
-  }
-  // Every host is its own top-layer popover, stacked in show order. Re-show the lead host first so its flyout
-  // panel sits under every tile, and an open menu's host last so the menu sits above everything. Focus inside a
-  // re-shown host is restored, so keyboard users keep their place.
-  function restackFlyout() {
-    const state = flyoutState();
-    if (!state.active) return;
-    const deepActive = () => { let node = document.activeElement; while (node?.shadowRoot?.activeElement) node = node.shadowRoot.activeElement; return node; };
-    const focused = deepActive(), menu = document.documentElement.getAttribute('data-exp-open-menu') || '';
-    const byId = id => state.hosts.find(host => host.dataset.productId === id);
-    const sequence = [state.lead, ...state.order.filter(id => id !== state.lead && id !== menu), ...(menu && menu !== state.lead ? [menu] : [])].map(byId).filter(Boolean);
-    // data-exp-restack marks these re-shows as Core's own for every Core copy, so their toggle events do not restack again.
-    for (const host of sequence) { if (typeof host.showPopover !== 'function') continue; try { host.dataset.expRestack = '1'; if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); } catch { delete host.dataset.expRestack; } }
-    if (focused?.isConnected && deepActive() !== focused) try { focused.focus({ preventScroll:true }); } catch {}
-  }
-  function focusFlyout(target) {
-    document.documentElement.dataset.expFlyoutFocus = target;
-    document.dispatchEvent(new Event('exp-core:flyout-focus'));
-  }
-  function onFlyoutFocus() {
-    const target = document.documentElement.dataset.expFlyoutFocus || '';
-    const state = flyoutState();
-    if (!target || !state.active) return;
-    syncFlyout();
-    for (const host of state.hosts) {
-      if (!registrations.has(host)) continue;
-      const node = target === 'hub' ? (host.dataset.productId === state.lead ? host.shadowRoot?.querySelector('[data-exp-part="flyout-hub"]') : null) : (host.dataset.productId === target ? hostLauncher(host) : null);
-      if (node) { delete document.documentElement.dataset.expFlyoutFocus; node.focus({ preventScroll:true }); }
-    }
-  }
-  function onTileKey(event) {
-    const host = event.currentTarget?.host, state = flyoutState();
-    if (!state.open || !host || event.target !== hostLauncher(host) || event.altKey || event.ctrlKey || event.metaKey) return;
-    const index = state.order.indexOf(host.dataset.productId), last = state.order.length - 1;
-    const next = { ArrowRight:index+1, ArrowDown:index+1, ArrowLeft:index-1, ArrowUp:index-1, Home:0, End:last }[event.key];
-    if (next === undefined) return;
-    event.preventDefault(); event.stopPropagation();
-    focusFlyout(state.order[Math.max(0, Math.min(last, next))]);
-  }
-  function onHubKey(event) {
-    const state = flyoutState();
-    if (!state.open || !['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End'].includes(event.key)) return;
-    event.preventDefault();
-    focusFlyout(['ArrowLeft','ArrowUp','End'].includes(event.key) ? state.order.at(-1) : state.order[0]);
-  }
-  // Host protection and page scripts can re-show a launcher while the flyout is open, which lifts it above the
-  // others (the lead's would cover every tile with its panel). Any re-show Core did not make restacks once a frame.
-  let restackFrame = 0;
-  function onHostToggle(event) {
-    const host = event.currentTarget;
-    if (host.dataset.expRestack) { delete host.dataset.expRestack; return; }
-    if (event.newState !== 'open' || restackFrame || !flyoutState().open) return;
-    restackFrame = requestAnimationFrame(() => { restackFrame = 0; if (flyoutState().open) restackFlyout(); });
-  }
-  function onFlyoutEscape(event) {
-    if (event.key !== 'Escape' || !flyoutState().open) return;
-    setFlyoutOpen(false);
-    focusFlyout('hub');
-  }
-  function onFlyoutOutside(event) {
-    if (!event.isTrusted || !flyoutState().open) return;
-    const path = event.composedPath();
-    if (launcherHosts().some(host => path.includes(host))) return;
-    setFlyoutOpen(false);
-  }
-  function flyoutCss(productId) {
-    const accent = FLYOUT_ACCENTS[productId] || '#a1a1aa', launcherPart = ':is([data-exp-part="launcher"],.launcher)';
-    return `:host([data-exp-flyout-role]) ${launcherPart}{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-width:40px!important;max-height:40px!important;border-radius:10px!important;box-sizing:border-box!important}
-:host([data-exp-flyout-role]) ${launcherPart} > :is(img,svg,.icon):not(.launcher-ring):not(.ring){width:26px!important;height:26px!important}
-:host([data-exp-flyout-role="hidden"]) ${launcherPart}{visibility:hidden!important;pointer-events:none!important}
-:host([data-exp-flyout-selected="1"]) ${launcherPart}{border-color:${accent}!important;box-shadow:inset 0 0 0 1px ${accent}!important}
-:host([data-exp-edge-tab]) ${launcherPart}{width:${TAB_WIDTH}px!important;height:${TAB_HEIGHT}px!important;min-width:${TAB_WIDTH}px!important;min-height:${TAB_HEIGHT}px!important;max-width:${TAB_WIDTH}px!important;max-height:${TAB_HEIGHT}px!important;border-radius:10px 0 0 10px!important;border-right-width:0!important;box-sizing:border-box!important;overflow:visible!important;transform:none!important}
-:host([data-exp-edge-tab]) ${launcherPart} > :is(img,svg,.icon):not(.launcher-ring):not(.ring){width:24px!important;height:24px!important}
-:host([data-exp-edge-tab]) ${launcherPart} :is(.ring,.launcher-ring,.launcher-badge,.update-badge){display:none!important}
-:host([data-exp-edge-tab]) ${launcherPart}::before{content:'';position:absolute;top:0;bottom:0;right:0;left:${TAB_WIDTH - TAB_REACH}px}
-:host([data-exp-edge-tab][data-exp-update="1"]) ${launcherPart}::after{content:'';position:absolute;top:3px;left:3px;width:7px;height:7px;border-radius:2px;background:${accent};pointer-events:none}
-:host([data-exp-edge-tab][data-exp-flyout-selected="1"]) ${launcherPart}{border-color:${accent}!important;box-shadow:inset 3px 0 0 ${accent}!important}
-.exp-flyout-hub{all:initial;position:fixed;z-index:2147483601;box-sizing:border-box;display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:radial-gradient(circle at 50% 35%,#1d1a24,#0c0b10 70%);border:1px solid color-mix(in srgb,${accent} 50%,#3f3f46);box-shadow:inset 0 1px 0 #ffffff12;cursor:pointer;pointer-events:auto}
-.exp-flyout-hub[data-size="40"]{border-radius:10px}
-:host([data-exp-flyout-role="site"][data-exp-site-icon]) :is([data-exp-part="launcher"],.launcher){width:var(--exp-site-icon-size)!important;height:var(--exp-site-icon-size)!important;min-width:var(--exp-site-icon-size)!important;min-height:var(--exp-site-icon-size)!important;max-width:var(--exp-site-icon-size)!important;max-height:var(--exp-site-icon-size)!important;padding:0!important;border:0!important;border-radius:6px!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;transition:none!important}
-:host([data-exp-flyout-role="site"][data-exp-site-icon]) :is([data-exp-part="launcher"],.launcher):hover{background:color-mix(in srgb,currentColor 16%,transparent)!important}
-:host([data-exp-flyout-role="site"][data-exp-site-icon]) :is([data-exp-part="launcher"],.launcher):focus-visible{outline:2px solid ${accent}!important;outline-offset:1px!important}
-:host([data-exp-flyout-role="site"][data-exp-site-icon]) :is([data-exp-part="launcher"],.launcher)>:is(img,svg,.icon):not(.launcher-ring):not(.ring){width:22px!important;height:22px!important}
-:host([data-exp-flyout-role="site"][data-exp-site-icon]) :is([data-exp-part="launcher"],.launcher) :is(.ring,.launcher-ring,.launcher-badge,.update-badge){display:none!important}
-:host([data-exp-flyout-role="site"][data-exp-site-icon][data-exp-update="1"]) :is([data-exp-part="launcher"],.launcher)::after{content:'';position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:2px;background:${accent};pointer-events:none}
-.exp-flyout-hub.has-ring{border-color:transparent}
-.exp-flyout-ring{position:absolute;left:-6px;top:-6px;pointer-events:none;overflow:visible}
-.exp-flyout-ring[hidden]{display:none}
-.exp-flyout-hub:focus-visible{outline:2px solid ${accent};outline-offset:3px}
-.exp-flyout-icon{display:grid;place-items:center;width:32px;height:32px;pointer-events:none}
-.exp-flyout-hub[data-size="40"] .exp-flyout-icon{width:26px;height:26px}
-.exp-flyout-icon>*{display:block!important;position:static!important;width:100%!important;height:100%!important;margin:0!important}
-.exp-flyout-count{position:absolute;right:-6px;bottom:-6px;box-sizing:border-box;min-width:20px;height:16px;padding:0 4px;border-radius:4px;background:#27272a;border:1px solid #3f3f46;outline:2px solid #0e0e10;color:#fafafa;font:600 10px/14px Inter,"Segoe UI",system-ui,sans-serif;text-align:center;pointer-events:none}
-.exp-flyout-mark{position:absolute;top:-5px;right:-5px;width:10px;height:10px;box-sizing:border-box;border-radius:3px;background:var(--exp-flyout-mark,#a1a1aa);outline:2px solid #0e0e10;pointer-events:none}
-.exp-flyout-mark[hidden]{display:none}
-.exp-flyout-panel{position:fixed;z-index:2147483590;box-sizing:border-box;background:#09090b;border:1px solid #27272a;border-radius:12px;box-shadow:0 12px 32px #0008;pointer-events:auto}
-.exp-flyout-panel[hidden]{display:none!important}`;
-  }
-  // A product with an update marks its own host; the launcher corner shows the first marked product's colour.
-  function setLauncherUpdate(productId, available) {
-    const host = launcherHosts().find(node => node.dataset.productId === String(productId || ''));
-    if (!host) return false;
-    if (available) host.dataset.expUpdate = '1'; else delete host.dataset.expUpdate;
-    syncFlyout(); emit('launcher-update', productId);
-    return true;
-  }
-  // Progress (Dropper's drop progress) shows as a ring on the shared launcher. fraction is 0..1, or null to clear.
-  function setLauncherProgress(productId, fraction) {
-    const host = launcherHosts().find(node => node.dataset.productId === String(productId || ''));
-    if (!host) return false;
-    const value = Number(fraction);
-    if (fraction === null || fraction === undefined || !Number.isFinite(value)) delete host.dataset.expProgress;
-    else host.dataset.expProgress = String(Math.max(0, Math.min(1, value)));
-    syncFlyout(); emit('launcher-progress', productId);
-    return true;
-  }
-  // The ring is concentric with the launcher: its stroke centre is 3px outside the launcher edge (corner radius
-  // + 3, stroke 2), which leaves an even 2px gap. It starts at the top centre, fills clockwise, and breaks with
-  // 3px clearance around the count and the update marker.
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  function ringPath(size, radius) {
-    // The ring runs along the launcher outline (1px inside its edge), so it reads as one border, not a second line.
-    const a = 6, b = size + 4, r = radius - 1, c = (size + 10) / 2;
-    return `M${c} ${a}H${b-r}A${r} ${r} 0 0 1 ${b} ${a+r}V${b-r}A${r} ${r} 0 0 1 ${b-r} ${b}H${a+r}A${r} ${r} 0 0 1 ${a} ${b-r}V${a+r}A${r} ${r} 0 0 1 ${a+r} ${a}Z`;
-  }
-  function renderRing(hub, size, radius, progress, mark) {
-    let svg = hub.querySelector('[data-exp-part="flyout-ring"]');
-    if (!progress) { svg?.setAttribute('hidden', ''); hub.classList.remove('has-ring'); return; }
-    const s = size + 10;
-    if (!svg) { svg = document.createElementNS(SVG_NS, 'svg'); svg.dataset.expPart = 'flyout-ring'; svg.setAttribute('class', 'exp-flyout-ring'); svg.setAttribute('aria-hidden', 'true'); hub.prepend(svg); }
-    const key = [size, radius, progress.fraction, progress.color, mark].join('|');
-    svg.removeAttribute('hidden'); hub.classList.add('has-ring');
-    if (svg.dataset.key === key) return;
-    svg.dataset.key = key;
-    svg.setAttribute('width', s); svg.setAttribute('height', s); svg.setAttribute('viewBox', `0 0 ${s} ${s}`);
-    const id = 'exp-flyout-ring-mask';
-    const cuts = [`<rect x="${size-17}" y="${size-9}" width="${s-(size-17)}" height="${s-(size-9)}" fill="black"/>`].concat(mark ? [`<rect x="${size-4}" y="0" width="${s-(size-4)}" height="14" fill="black"/>`] : []);
-    const d = ringPath(size, radius), pct = Math.round(progress.fraction * 1000) / 10;
-    // The dark edge under the ring matches the count and marker outlines: the accent stays at 3:1 or better on light pages.
-    svg.innerHTML = `<mask id="${id}"><rect width="${s}" height="${s}" fill="white"/>${cuts.join('')}</mask><g mask="url(#${id})"><path d="${d}" fill="none" stroke="#0e0e10" stroke-width="4"/><path d="${d}" fill="none" stroke="#3f3f46" stroke-width="2"/><path d="${d}" fill="none" stroke="${progress.color}" stroke-width="2" pathLength="100" stroke-dasharray="${pct} 200"/></g>`;
-  }
-  function removeHub(host) { host.shadowRoot?.querySelectorAll('[data-exp-part="flyout-hub"],[data-exp-part="flyout-panel"]').forEach(node => { node.expDragCleanup?.(); node.remove(); }); }
-  function renderHub(host, state) {
-    const shadow = host.shadowRoot;
-    if (!shadow) return;
-    let hub = shadow.querySelector('[data-exp-part="flyout-hub"]'), panel = shadow.querySelector('[data-exp-part="flyout-panel"]');
-    if (!hub || !panel) {
-      removeHub(host);
-      panel = document.createElement('div'); panel.dataset.expPart = 'flyout-panel'; panel.className = 'exp-flyout-panel'; panel.hidden = true;
-      hub = document.createElement('button'); hub.type = 'button'; hub.dataset.expPart = 'flyout-hub'; hub.className = 'exp-flyout-hub'; hub.setAttribute('aria-haspopup', 'true');
-      const icon = document.createElement('span'); icon.className = 'exp-flyout-icon';
-      const count = document.createElement('span'); count.dataset.expPart = 'flyout-count'; count.className = 'exp-flyout-count'; count.setAttribute('aria-hidden', 'true');
-      const mark = document.createElement('span'); mark.dataset.expPart = 'flyout-mark'; mark.className = 'exp-flyout-mark'; mark.hidden = true;
-      hub.append(icon, count, mark);
-      hub.addEventListener('click', event => { const opening = document.documentElement.dataset.expFlyoutOpen !== '1'; setFlyoutOpen(opening); if (opening && event.detail === 0) focusFlyout(flyoutState().order[0]); });
-      hub.addEventListener('keydown', onHubKey);
-      // The corner launcher keeps vertical drag and its saved position; a site slot cannot be dragged.
-      hub.expDragCleanup = bindLauncherDrag(hub, host.dataset.productId, { reorder:false, canDrag:() => !flyoutHubBox().site, layout:syncFlyout });
-      shadow.append(panel, hub);
-    }
-    const icon = hub.querySelector('.exp-flyout-icon');
-    if (!icon.firstElementChild) {
-      const art = hostLauncher(host)?.querySelector('img,svg:not(.launcher-ring):not(.ring),.icon');
-      if (art) { const copy = art.cloneNode(true); copy.removeAttribute('id'); copy.removeAttribute('style'); copy.setAttribute('aria-hidden', 'true'); icon.append(copy); }
-    }
-    const { hub:box, panel:panelBox } = flyoutBand(state);
-    const others = state.order.length - 1;
-    hub.querySelector('[data-exp-part="flyout-count"]').textContent = '+' + others;
-    const updating = state.order.find(id => state.hosts.some(node => node.dataset.productId === id && node.dataset.expUpdate === '1'));
-    const mark = hub.querySelector('[data-exp-part="flyout-mark"]');
-    mark.hidden = !updating;
-    if (updating) mark.style.setProperty('--exp-flyout-mark', FLYOUT_ACCENTS[updating] || '#a1a1aa');
-    const progressHost = state.order.map(id => state.hosts.find(node => node.dataset.productId === id)).find(node => node?.dataset.expProgress !== undefined);
-    renderRing(hub, box.size, box.size === FLYOUT_TILE ? 10 : 12, progressHost ? { fraction:Number(progressHost.dataset.expProgress), color:FLYOUT_ACCENTS[progressHost.dataset.productId] || '#a1a1aa' } : null, Boolean(updating));
-    hub.dataset.size = String(box.size);
-    hub.setAttribute('aria-expanded', String(state.open));
-    // The marker and ring are visual; the name carries the same news for screen readers.
-    const notes = [];
-    if (updating) notes.push(`${FLYOUT_NAMES[updating] || updating} update available`);
-    if (progressHost) notes.push(`${FLYOUT_NAMES[progressHost.dataset.productId] || progressHost.dataset.productId} ${Math.round(Number(progressHost.dataset.expProgress) * 100)}%`);
-    hub.setAttribute('aria-label', ['ExtraPotions: ' + state.order.map(id => FLYOUT_NAMES[id] || id).join(', '), ...notes].join('. '));
-    Object.assign(hub.style, { left:Math.round(box.left)+'px', top:Math.round(box.top)+'px', width:box.size+'px', height:box.size+'px' });
-    panel.hidden = !state.open;
-    Object.assign(panel.style, { left:Math.round(panelBox.left)+'px', top:Math.round(panelBox.top)+'px', width:panelBox.width+'px', height:panelBox.height+'px' });
-  }
-  // Applies the flyout state to the hosts this Core copy registered. Safe to run any number of times.
-  function syncFlyout() {
-    const state = flyoutState(), root = document.documentElement;
-    if (!state.active && root.dataset.expFlyoutOpen) delete root.dataset.expFlyoutOpen;
-    const menu = root.getAttribute('data-exp-open-menu') || '';
-    for (const host of state.hosts) {
-      if (!registrations.has(host)) continue;
-      const id = host.dataset.productId;
-      if (!state.active) {
-        if (singleSlot(state)) host.dataset.expFlyoutRole = 'site'; else delete host.dataset.expFlyoutRole;
-        if (state.row) { host.dataset.expSiteIcon = '1'; host.style.setProperty('--exp-site-icon-size', state.row.size + 'px'); } else { delete host.dataset.expSiteIcon; host.style.removeProperty('--exp-site-icon-size'); }
-        if (state.tabs) host.dataset.expEdgeTab = '1'; else delete host.dataset.expEdgeTab;
-        if (state.tabs && menu === id) host.dataset.expFlyoutSelected = '1'; else delete host.dataset.expFlyoutSelected;
-        removeHub(host); continue;
-      }
-      delete host.dataset.expEdgeTab;
-      delete host.dataset.expSiteIcon; host.style.removeProperty('--exp-site-icon-size');
-      const role = state.open ? 'tile' : 'hidden';
-      if (host.dataset.expFlyoutRole !== role) host.dataset.expFlyoutRole = role;
-      if (state.open && menu === id) host.dataset.expFlyoutSelected = '1'; else delete host.dataset.expFlyoutSelected;
-      if (id === state.lead) renderHub(host, state); else removeHub(host);
-    }
-  }
-  function resetLauncherGrid(productId) { write(GRID_ORDER,[]); write(GRID_DELTA,0); layoutGrid(); emit('launcher-grid-moved', productId); }
-  // Shared launcher drag for every product: drag moves the launcher group along the right edge;
-  // Shift+drag and Alt+Arrow keys reorder. Listens on window in the capture phase so host pages
-  // that stop pointer events (Twitch's player) cannot stall a drag. Returns a cleanup function.
-  // reorder:false (the flyout launcher) moves the group only; canDrag() can refuse a drag (a site slot).
-  function bindLauncherDrag(launcher, id, { layout = () => {}, reorder = true, canDrag = () => true, title = '' } = {}) {
-    const removers = [];
-    const on = (node,type,fn,opts) => { node.addEventListener(type,fn,opts); removers.push(() => node.removeEventListener(type,fn,opts)); };
-    let startX=0,startY=0,startDelta=0,pointer=null,dragged=false,mode='',axis='',order=[];
-    if (reorder || title) launcher.title = launcher.title || title || 'Drag to move the launchers. Shift+drag or Alt+Arrow keys reorder.';
-    on(launcher,'pointerdown',e=>{if(e.button!==0||(reorder&&(flyoutState().active||singleSlot()))||(!reorder&&e.shiftKey)||!canDrag())return;pointer=e.pointerId;startX=e.clientX;startY=e.clientY;startDelta=savedDelta();mode=e.shiftKey?'order':'group';order=interactionGridOrder();if(!order.includes(id))order.push(id);dragged=false;axis='';e.preventDefault();try{launcher.setPointerCapture(e.pointerId);}catch{}});
-    // Listen on window in the capture phase so host pages that stop pointer events (Twitch's player) cannot stall a drag.
-    on(launcher,'dragstart',e=>e.preventDefault());
-    on(window,'pointermove',e=>{if(e.pointerId!==pointer)return;const dx=e.clientX-startX,dy=e.clientY-startY;if(!axis&&Math.max(Math.abs(dx),Math.abs(dy))>4)axis=mode;if(!axis)return;dragged=true;groupDragging=true;e.preventDefault();launcher.classList.add('is-dragging');if(axis==='group')write(GRID_DELTA,Math.round(Math.max(8-(innerHeight-60),Math.min(4,startDelta+dy))));else{const from=order.indexOf(id),offset=flyoutState().tabs?Math.round(dy/TAB_PITCH)*(document.documentElement.dataset.expLauncherAnchor==='top'?1:-1):Math.abs(dx)>Math.abs(dy)?Math.round(-dx/56):Math.round(dy/56)*3,to=Math.max(0,Math.min(order.length-1,from+offset)),next=[...order];next.splice(from,1);next.splice(to,0,id);write(GRID_ORDER,next);}layoutGrid();emit('launcher-grid-moved',id);layout();},{passive:false,capture:true});
-    const end=e=>{if(e.pointerId===pointer){pointer=null;if(groupDragging){groupDragging=false;shiftMemo=null;layoutGrid();emit('launcher-grid-moved',id);layout();}launcher.classList.remove('is-dragging');try{launcher.releasePointerCapture(e.pointerId);}catch{}}};
-    on(window,'pointerup',end,true);on(window,'pointercancel',end,true);on(launcher,'lostpointercapture',end);
-    on(launcher,'click',e=>{if(dragged){e.preventDefault();e.stopImmediatePropagation();dragged=false;}},true);
-    on(launcher,'keydown',e=>{if(!reorder||flyoutState().active||!e.altKey||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();let next=interactionGridOrder();if(!next.includes(id))next.push(id);const from=next.indexOf(id),up=document.documentElement.dataset.expLauncherAnchor==='top'?-1:1,offset=flyoutState().tabs?{ArrowLeft:0,ArrowRight:0,ArrowUp:up,ArrowDown:-up}[e.key]:{ArrowLeft:1,ArrowRight:-1,ArrowUp:-3,ArrowDown:3}[e.key],to=Math.max(0,Math.min(next.length-1,from+offset));next=[...next];next.splice(from,1);next.splice(to,0,id);write(GRID_ORDER,next);layoutGrid();emit('launcher-grid-moved',id);layout();launcher.focus();});
-    return () => { while (removers.length) removers.pop()(); };
-  }
-  function interactionGridOrder() {
-    let order = read(GRID_ORDER, []);
-    if (!Array.isArray(order)) order = [];
-    const visible = [...document.querySelectorAll('[data-exp-product-launcher="1"]')]
-      .sort((a,b) => Number(a.dataset.launcherSlot || 0) - Number(b.dataset.launcherSlot || 0))
-      .map(node => node.dataset.productId);
-    if (!order.length) return visible;
-    const seen = new Set(order);
-    return [...order, ...visible.filter(id => !seen.has(id))];
-  }
-  function storageRead(key, fallback = null) {
-    try { if (typeof GM_getValue === 'function') return GM_getValue(key, fallback); } catch {}
-    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
-  }
-  function storageWrite(key, value) {
-    try { if (typeof GM_setValue === 'function') { GM_setValue(key, value); return; } } catch {}
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
-  }
-  function storageDelete(key) {
-    try { if (typeof GM_deleteValue === 'function') { GM_deleteValue(key); return; } } catch {}
-    try { localStorage.removeItem(key); } catch {}
-  }
-  // Notices already shown, per product: one stored list of change ids, newest last, at most NOTICE_LIST_LIMIT.
-  // Earlier Cores kept one exp:v3:<product>:notice:<change> key per change; those still count as shown, are
-  // folded into the list, and are removed (once per product and page, where the manager can list its values).
-  const NOTICE_LIST_LIMIT = 20;
-  const prunedNoticeProducts = new Set();
-  function readNoticeList(listKey) {
-    const list = storageRead(listKey, []);
-    return Array.isArray(list) ? list.filter(item => typeof item === 'string') : [];
-  }
-  function rememberNotices(listKey, ids) {
-    const list = readNoticeList(listKey).filter(item => !ids.includes(item));
-    storageWrite(listKey, [...list, ...ids].slice(-NOTICE_LIST_LIMIT));
-  }
-  function foldLegacyNotices(product, listKey) {
-    if (prunedNoticeProducts.has(product)) return;
-    prunedNoticeProducts.add(product);
-    const prefix = `exp:v3:${product}:notice:`, keys = new Set();
-    try { if (typeof GM_listValues === 'function') for (const key of GM_listValues()) if (String(key).startsWith(prefix)) keys.add(String(key)); } catch {}
-    try { for (let index = 0; index < localStorage.length; index += 1) { const key = localStorage.key(index); if (key?.startsWith(prefix)) keys.add(key); } } catch {}
-    if (!keys.size) return;
-    rememberNotices(listKey, [...keys].map(key => key.slice(prefix.length)));
-    for (const key of keys) storageDelete(key);
-  }
-  function claimNotice(productId, changeId) {
-    const product = String(productId || 'product'), change = String(changeId || 'change');
-    const listKey = `exp:v3:${product}:notices-shown`, legacyKey = `exp:v3:${product}:notice:${change}`;
-    const legacy = storageRead(legacyKey, false) === true;
-    foldLegacyNotices(product, listKey);
-    if (legacy || readNoticeList(listKey).includes(change)) {
-      if (legacy) { rememberNotices(listKey, [change]); storageDelete(legacyKey); }
-      return false;
-    }
-    rememberNotices(listKey, [change]);
-    return true;
-  }
-  function consumeVersionChange(productId, currentVersion, legacyKey = '') {
-    const key = `exp:v3:${String(productId || 'product')}:installed-version`;
-    let previous = String(storageRead(key, '') || '');
-    if (!previous && legacyKey) { try { previous = String(localStorage.getItem(legacyKey) || ''); } catch {} }
-    storageWrite(key, String(currentVersion || ''));
-    return previous && previous !== currentVersion && claimNotice(productId, `updated:${currentVersion}`) ? previous : '';
-  }
-  // True only when at least one released version lies in (previous, current], current among them,
-  // and every one of them is quiet. Anything unparseable is not quiet.
-  function isQuietUpgrade(previous, current, releasedVersions, quietVersions) {
-    const pattern = /^\d+\.\d+\.\d+$/;
-    previous = String(previous || '');
-    current = String(current || '');
-    if (!pattern.test(previous) || !pattern.test(current) || CoreFoundation.compareVersions(current, previous) <= 0) return false;
-    const quiet = new Set(Array.from(quietVersions || [], String));
-    const skipped = Array.from(releasedVersions || [], String).filter(version => pattern.test(version)
-      && CoreFoundation.compareVersions(version, previous) > 0 && CoreFoundation.compareVersions(version, current) <= 0);
-    return skipped.includes(current) && skipped.every(version => quiet.has(version));
-  }
-  function visibleFloatingNotices() {
-    return [...document.querySelectorAll('[data-exp-product-launcher="1"][data-product-id]')]
-      .flatMap(host => [...(host.shadowRoot?.querySelectorAll('[data-exp-floating-notice="1"]') || [])].map(notice => ({ host, notice })))
-      .filter(({ notice }) => !notice.hidden && notice.getClientRects().length)
-      .sort((a,b) => Number(a.host.dataset.launcherSlot || 0) - Number(b.host.dataset.launcherSlot || 0) || a.host.dataset.productId.localeCompare(b.host.dataset.productId));
-  }
-  function layoutFloatingNotices() {
-    const launchers = [...document.querySelectorAll('[data-exp-product-launcher="1"][data-product-id]')]
-      .map(host => host.shadowRoot?.querySelector('[data-exp-part="launcher"]'))
-      .filter(Boolean).map(node => node.getBoundingClientRect()).filter(box => box.width && box.height);
-    const notices = visibleFloatingNotices();
-    if (!launchers.length || !notices.length) return;
-    let anchor = document.documentElement.dataset.expLauncherAnchor === 'top' ? 'top' : 'bottom';
-    let gridTop = Math.min(...launchers.map(box => box.top));
-    let gridBottom = Math.max(...launchers.map(box => box.bottom));
-    let gridRight = Math.max(...launchers.map(box => box.right));
-    const band = slotBand();
-    if (band) { anchor = band.down ? 'top' : 'bottom'; gridTop = band.top; gridBottom = band.bottom; gridRight = viewWidth() - 8; }
-    let cursor = anchor === 'top' ? gridBottom + 8 : gridTop - 8;
-    for (const { notice } of notices) {
-      const width = Math.min(notice.offsetWidth || notice.scrollWidth || 260, Math.max(0, innerWidth - 24));
-      const height = notice.offsetHeight || notice.scrollHeight || 72;
-      const left = Math.max(8, Math.min(innerWidth - width - 8, gridRight - width));
-      let top = anchor === 'top' ? cursor : cursor - height;
-      if (band) top = clearReserved(top, height, left, left + width, anchor === 'top', notice);
-      notice.style.setProperty('width', `${width}px`, 'important');
-      notice.style.setProperty('left', `${left}px`, 'important');
-      notice.style.setProperty('right', 'auto', 'important');
-      notice.style.setProperty('top', `${Math.max(8, Math.min(innerHeight - height - 8, top))}px`, 'important');
-      notice.style.setProperty('bottom', 'auto', 'important');
-      cursor = anchor === 'top' ? top + height + 8 : top - 8;
-    }
-  }
-  function registerFloatingNotice(host, notice) {
-    if (!(host instanceof Element) || !(notice instanceof Element)) return () => {};
-    if (floatingNoticeRegistrations.has(notice)) return floatingNoticeRegistrations.get(notice);
-    notice.dataset.expFloatingNotice = '1';
-    const refresh = () => requestAnimationFrame(layoutFloatingNotices);
-    const mutation = new MutationObserver(refresh); mutation.observe(notice, { attributes:true, attributeFilter:['hidden','class'] });
-    const resize = new ResizeObserver(refresh); resize.observe(notice);
-    addEventListener('resize', refresh, { passive:true }); document.addEventListener('exp-core:coordination', refresh);
-    const dispose = () => { mutation.disconnect(); resize.disconnect(); removeEventListener('resize', refresh); document.removeEventListener('exp-core:coordination', refresh); floatingNoticeRegistrations.delete(notice); };
-    floatingNoticeRegistrations.set(notice, dispose); refresh(); return dispose;
-  }
-  function registerLauncher(host, options = {}) {
-    if (registrations.has(host)) return registrations.get(host);
-    const id = options.productId || options.id || host.dataset.productId;
-    const contract = suiteContract(id);
-    const launcherPriority = contract ? contract.launcherPriority : options.priority ?? 0;
-    Object.assign(host.dataset, { expProductLauncher:'1', productId:id, launcherPriority:String(launcherPriority) });
-    // Advertises the flyout protocol; every Core copy reads the lead and the mode from these attributes only.
-    host.dataset.expFlyout = ExpLauncherFlyout.PROTOCOL;
-    if (ExpLauncherFlyout.isSiteProduct(id)) host.dataset.expSiteProduct = '1'; else delete host.dataset.expSiteProduct;
-    applyMatteToggleChrome(host);
-    // The launcher is non-modal: site-wide dialog backdrop styles must never
-    // paint over the page when the reference opens its manual popover.
-    const backdropStyle = host.shadowRoot ? injectStyle(host.shadowRoot,
-      ':host::backdrop{all:initial!important;display:none!important;background:transparent!important;pointer-events:none!important}',
-      { expLauncherBackdrop: '1' }) : null;
-    const stopProtect = CoreFoundation.protectLauncherHost(host);
-    const flyoutStyle = host.shadowRoot ? injectStyle(host.shadowRoot, flyoutCss(id), { expFlyoutStyle: '1' }) : null;
-    host.shadowRoot?.addEventListener('keydown', onTileKey);
-    host.addEventListener('toggle', onHostToggle);
-    let frame = 0;
-    const refresh = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; layoutGrid(); syncFlyout(); controllers.get(host)?.layout(); }); };
-    document.addEventListener('exp-core:coordination', refresh);
-    addEventListener('resize', refresh);
-    layoutGrid(); syncFlyout(); emit('launcher-added', id);
-    const dispose = () => { stopProtect(); backdropStyle?.dispose(); flyoutStyle?.dispose(); host.shadowRoot?.removeEventListener('keydown', onTileKey); host.removeEventListener('toggle', onHostToggle); removeHub(host); delete host.dataset.expFlyoutRole; delete host.dataset.expFlyoutSelected; delete host.dataset.expEdgeTab; cancelAnimationFrame(frame); document.removeEventListener('exp-core:coordination', refresh); removeEventListener('resize', refresh); delete host.dataset.expProductLauncher; delete host.dataset.expFlyout; delete host.dataset.expSiteProduct; registrations.delete(host); layoutGrid(); emit('launcher-removed', id); };
-    registrations.set(host, dispose);
-    return dispose;
-  }
-  function themes() {
-    return Object.freeze(CoreFoundation.THEME_MODES.map(id => Object.freeze(semanticTheme(CoreFoundation.resolveTheme(id)))));
-  }
-  function focusMenuSurface(panel) { if (!(panel instanceof HTMLElement)) return false; panel.tabIndex = -1; panel.style.outline = 'none'; panel.focus({ preventScroll: true }); return true; }
-  const FLOATING_NOTICE_CSS = '.exp-floating-update{position:fixed;z-index:2147483647;box-sizing:border-box;width:min(312px,calc(100vw - 24px));max-width:calc(100vw - 24px);margin:0;padding:10px 32px 10px 10px;border:1px solid var(--exp-notice-border,#6f42b4);border-radius:10px;background:linear-gradient(180deg,var(--exp-notice-top,#251a35),var(--exp-notice-bottom,#18181d) 70%);color:var(--exp-notice-text,#f4f4f6);box-shadow:0 10px 28px #0008;font:500 var(--exp-font-size-small,11px)/1.45 system-ui,sans-serif}.exp-floating-update[hidden]{display:none!important}.exp-floating-update[data-exp-update-notice]{padding:10px;font:400 var(--exp-font-size-small,11px)/1.42 ui-sans-serif,system-ui,"Segoe UI",sans-serif}.exp-floating-update-dismiss{position:absolute;top:7px;right:7px;width:23px;height:23px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;cursor:pointer;font:15px/1 Arial,sans-serif}.exp-floating-update-dismiss:hover,.exp-floating-update-dismiss:focus-visible{border-color:var(--exp-notice-border,#6f42b4);outline:none}';
-  function ensureFloatingNoticeStyle(shadow) {
-    if (!shadow.querySelector('style[data-exp-floating-notice]')) {
-      injectStyle(shadow, FLOATING_NOTICE_CSS, { expFloatingNotice: '1' });
-    }
-  }
-  function syncNoticeTheme(notice, themeSource) {
-    const theme = getComputedStyle(themeSource);
-    const first = (names, fallback) => names.map(name => theme.getPropertyValue(name).trim()).find(Boolean) || fallback;
-    notice.style.setProperty('--exp-notice-border', first(['--exp-notice-border','--theme-muted','--theme-accent','--accent','--accent2','--teal','--mb-brand'], theme.borderTopColor || '#6f42b4'));
-    notice.style.setProperty('--exp-notice-top', first(['--exp-notice-top','--theme-bg','--theme-panel','--surface','--panel','--raised','--mb-surface','--bg','--mb-bg'], theme.backgroundColor || '#251a35'));
-    notice.style.setProperty('--exp-notice-bottom', first(['--exp-notice-bottom','--theme-bg','--bg','--mb-bg','--surface','--mb-surface'], theme.backgroundColor || '#18181d'));
-    notice.style.setProperty('--exp-notice-text', first(['--exp-notice-text','--theme-text','--text','--mb-ink'], theme.color || '#f4f4f6'));
-  }
-  // Core-owned update and changelog cards use the canonical menu-width notice
-  // geometry. The legacy floating-notice coordinator remains exported
-  // for compatibility, but it no longer owns these product notices.
-  // Cards that appear on their own (menu closed) show one at a time: the owner is recorded on <html> so every
-  // Core copy shares the queue, and a waiting card shows when the owner hides. The turn is taken even while a
-  // product is alone, so products that load later wait for a card already showing. Products that draw their
-  // own card (Dropper) take and give back a turn with the same calls.
-  function takeNoticeTurn(token) {
-    const root = document.documentElement, owner = root.dataset.expNoticeOwner || '';
-    if (owner && owner !== token) return false;
-    root.dataset.expNoticeOwner = String(token);
-    return true;
-  }
-  function releaseNoticeTurn(token) {
-    if (document.documentElement.dataset.expNoticeOwner !== String(token)) return;
-    delete document.documentElement.dataset.expNoticeOwner;
-    document.dispatchEvent(new Event('exp-core:notice-released'));
-  }
-  // While the pointer or keyboard focus is inside a notice, its auto-hide waits; once neither is, the full
-  // duration starts again. reset() forgets both when the notice hides or reopens (a click that hides it leaves
-  // no pointerleave behind).
-  function holdNoticeWhileInUse(notice, { pause = () => {}, resume = () => {} } = {}) {
-    let pointer = false, focus = false;
-    const held = () => pointer || focus;
-    const set = (kind, value) => {
-      const before = held();
-      if (kind === 'pointer') pointer = value; else focus = value;
-      if (held() && !before) pause(); else if (!held() && before) resume();
-    };
-    const listeners = {
-      pointerenter: () => set('pointer', true),
-      pointerleave: () => set('pointer', false),
-      focusin: () => set('focus', true),
-      focusout: event => { if (!notice.contains(event.relatedTarget)) set('focus', false); },
-    };
-    for (const [type, listener] of Object.entries(listeners)) notice.addEventListener(type, listener);
-    return Object.freeze({
-      held,
-      reset() { pointer = false; focus = false; },
-      destroy() { for (const [type, listener] of Object.entries(listeners)) notice.removeEventListener(type, listener); },
-    });
-  }
-  function createMenuNotice(options = {}) {
-    const { shadow, panel, notice, versionButton = null } = options;
-    const host = options.host || shadow?.host;
-    if (!(shadow instanceof ShadowRoot) || !(panel instanceof Element) || !(notice instanceof Element)) {
-      return Object.freeze({ show() {}, hide() {}, toggle() {}, layout() {}, setMenuOpen() {}, destroy() {} });
-    }
-    const durationMs = Math.max(0, Number(options.durationMs ?? 30000));
-    const manageVersion = options.manageVersion !== false;
-    let timer = 0, menuOpen = false, destroyed = false, frame = 0, waiting = false;
-    const token = String(host?.dataset?.productId || 'product') + ':' + (++noticeSerial);
-
-    ensureFloatingNoticeStyle(shadow);
-    applyMatteToggleChrome(shadow);
-    notice.classList.add('update-notice', 'exp-floating-update');
-    notice.dataset.placement = 'menu';
-    delete notice.dataset.expFloatingNotice;
-    notice.setAttribute('role', 'status');
-
-    let dismiss = notice.querySelector(':scope > .exp-floating-update-dismiss,.update-dismiss');
-    if (!dismiss) {
-      dismiss = document.createElement('button');
-      dismiss.type = 'button';
-      dismiss.className = 'exp-floating-update-dismiss';
-      dismiss.setAttribute('aria-label', 'Dismiss Changelog');
-      dismiss.textContent = '×';
-      notice.prepend(dismiss);
-    }
-
-    const themeSource = options.themeSource instanceof Element ? options.themeSource : panel;
-    const returnFocus=options.returnFocus||versionButton;
-    const syncTheme = () => syncNoticeTheme(notice, themeSource);
-    function clearTimer() { clearTimeout(timer); timer = 0; }
-    function armTimer() { clearTimer(); if (durationMs && !hold.held()) timer = setTimeout(hide, durationMs); }
-    const hold = holdNoticeWhileInUse(notice, { pause: clearTimer, resume: () => { if (!notice.hidden) armTimer(); } });
-    function queueLayout() {
-      if (destroyed || frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; layout(); });
-    }
-    function layout() {
-      if (destroyed || notice.hidden) return;
-      syncTheme();
-      const width = Math.min(menuWidth(), Math.max(0, innerWidth - 24));
-      notice.style.setProperty('width', width + 'px', 'important');
-
-      placeNotice(host || shadow.host, notice, menuOpen ? panel : null);
-    }
-    function release() { releaseNoticeTurn(token); }
-    function retry() { if (waiting && !destroyed) show(); }
-    function hide() {
-      clearTimer();
-      hold.reset();
-      waiting = false;
-      const focused=notice.contains(shadow.activeElement);notice.hidden = true;
-      returnFocus?.setAttribute('aria-expanded', 'false');
-      if(focused)returnFocus?.focus({preventScroll:true});
-      release();
-    }
-    function show() {
-      if (!menuOpen && !takeNoticeTurn(token)) { waiting = true; return; }
-      waiting = false;
-      notice.hidden = false;
-      returnFocus?.setAttribute('aria-expanded', 'true');
-      armTimer();
-      queueLayout();
-    }
-    function toggle() { if (notice.hidden) show(); else hide(); }
-    function versionClick() { if (manageVersion) toggle(); else if (!notice.hidden) show(); }
-    function setMenuOpen(value) {
-      menuOpen = Boolean(value);
-      // A notice shown inside the open menu needs the shared turn once it floats on its own; without it, it waits.
-      if (!menuOpen && !notice.hidden && !takeNoticeTurn(token)) {
-        clearTimer();
-        notice.hidden = true;
-        hold.reset();
-        returnFocus?.setAttribute('aria-expanded', 'false');
-        waiting = true;
-      }
-      queueLayout();
-    }
-
-    const resize = new ResizeObserver(queueLayout);
-    resize.observe(panel);
-    resize.observe(notice);
-    const mutation = new MutationObserver(queueLayout);
-    mutation.observe(notice, { attributes:true, attributeFilter:['hidden'], childList:true, subtree:true });
-    const coordination = () => queueLayout();
-    const escape=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();hide();}};notice.addEventListener('keydown',escape);
-    dismiss.addEventListener('click', hide);
-    versionButton?.addEventListener('click', versionClick);
-    addEventListener('resize', queueLayout, { passive:true });
-    document.addEventListener('exp-core:coordination', coordination);
-    document.addEventListener('exp-core:notice-released', retry);
-
-    return Object.freeze({
-      show, hide, toggle, layout, setMenuOpen,
-      destroy() {
-        destroyed = true;
-        cancelAnimationFrame(frame);
-        clearTimer();
-        hold.destroy();
-        resize.disconnect();
-        mutation.disconnect();
-        notice.removeEventListener('keydown',escape);dismiss.removeEventListener('click', hide);
-        versionButton?.removeEventListener('click', versionClick);
-        removeEventListener('resize', queueLayout);
-        document.removeEventListener('exp-core:coordination', coordination);
-        document.removeEventListener('exp-core:notice-released', retry);
-        release();
-      },
-    });
-  }
-
-  function applyTheme(host, value, choices) {
-    const controller = controllers.get(host) || menuControllers.get(host); if (!controller) return;
-    controller.setTheme(value, choices);
-  }
-  function normalizeControls(panel) {
-    panel.querySelectorAll('button[role="switch"],button.toggle').forEach(button => {
-      button.classList.add('toggleSwitch'); button.setAttribute('role', 'switch');
-      if (!button.hasAttribute('aria-checked')) button.setAttribute('aria-checked', 'false');
-      const row = button.closest('.row,.mini-row,.fl-switch,.setting-row');
-      if (row) { row.classList.add('fl-switch'); const label = row.querySelector('.label,.copy>strong,.row-copy>strong,.setting-label,span'); if (label) label.classList.add('fl-switch-text'); if (!button.hasAttribute('aria-label') && !button.hasAttribute('aria-labelledby')) button.setAttribute('aria-label', label?.textContent || row.textContent.trim()); }
-    });
-    panel.querySelectorAll('.row,.mini-row,.setting-row').forEach(row => { if (!row.classList.contains('fl-switch')) row.classList.add('mini-row'); });
-    panel.querySelectorAll('select').forEach(node => node.classList.add('select-lite'));
-    panel.querySelectorAll('button.action,button.secondary,button.primary,button.compact,.diagnostics-controls button,.button-grid button,.menu-footer button').forEach(node => { if (!node.dataset.expPart) node.classList.add('life-btn'); });
-    panel.querySelectorAll('.route-body').forEach(body => body.classList.toggle('fl-tool-hidden', body.hidden));
-    const active = panel.querySelector('.fl-tool-header[aria-expanded="true"]');
-    panel.querySelectorAll('.fl-tool-header').forEach(header => { if (active) header.classList.toggle('last-opened', header === active); const chevron = header.querySelector('.fl-tool-chevron'); if (chevron) { const text = header.getAttribute('aria-expanded') === 'true' ? '▾' : '▸'; if (chevron.textContent !== text) chevron.textContent = text; } });
-  }
-  function normalizeHeader(panel) {
-    const head = panel.querySelector('.menu-head,header,.head'); if (!head) return;
-    head.classList.add('menu-head');
-    const brand = head.querySelector('.header-brand,.identity,.brand'); if (!brand) return;
-    brand.classList.add('header-brand');
-    let icon = brand.firstElementChild;
-    if (icon?.tagName === 'IMG' || icon?.tagName.toLowerCase() === 'svg') { const frame = document.createElement('div'); frame.className = 'header-icon'; icon.before(frame); frame.append(icon); icon.classList.add('menu-icon'); icon = frame; }
-    if (icon) { icon.classList.add('header-icon'); icon.querySelector('img,svg')?.classList.add('menu-icon'); }
-    const copy = brand.children[1]; if (copy) copy.classList.add('header-copy');
-    const row = copy?.firstElementChild; row?.classList.add('header-title-row');
-    const title = row?.querySelector('h1,h2,h3,strong,.menu-title'); if (title) title.dataset.expPart = 'title';
-    const ver = head.querySelector('.version,.header-version,[id$="header-version"]'); if (ver) ver.dataset.expPart = 'version';
-    const subtitle = copy?.querySelector('small,.subtitle,.menu-subtitle,[id$="subtitle"]'); if (subtitle) subtitle.dataset.expPart = 'subtitle';
-    const close = head.querySelector('.close,.menu-close,[id$="rail-close"]'); if (close) close.dataset.expPart = 'close';
-    panel.querySelector('.divider')?.classList.add('header-divider');
-    for (const section of panel.querySelectorAll('nav>.tool-panel,nav>section')) {
-      section.classList.add('fl-tool-panel'); const control = section.querySelector(':scope>button'); const body = section.querySelector(':scope>div'); if (!control || !body) continue;
-      control.classList.add('fl-tool-header'); body.classList.add('fl-tool-body');
-      if (!control.querySelector('.fl-tool-title')) { let title = control.querySelector('span:not(.chevron)'); if (!title) { title = document.createElement('span'); title.textContent = control.textContent; control.replaceChildren(title); } title.classList.add('fl-tool-title'); }
-      let chevron = control.querySelector('.chevron,.fl-tool-chevron'); if (!chevron) { chevron = document.createElement('span'); chevron.textContent = '▸'; control.append(chevron); } chevron.classList.add('fl-tool-chevron');
-    }
-  }
-  function makeLauncher(launcher, launcherSrc) {
-    if (launcher.dataset.expCoreLauncher) return;
-    const image = launcher.querySelector('img,.launcher-gem svg,.icon,svg:not(.launcher-ring):not(.ring)');
-    if (!image) throw new Error('Core launcher requires the product launcher artwork');
-    const mark = image.cloneNode(true); mark.removeAttribute('style'); mark.removeAttribute('id'); mark.setAttribute('class','icon launcher-icon');
-    if (launcherSrc && mark.tagName === 'IMG') mark.src = launcherSrc;
-    launcher.replaceChildren(mark); launcher.dataset.expCoreLauncher = '1'; launcher.dataset.expPart = 'launcher';
-    launcher.removeAttribute('data-help');
-  }
-  // Behavior-only adapter for products with a custom progress surface. Full
-  // Core chrome and custom shells share these bindings; no styles or nodes move.
-  function createMenuController(options = {}) {
-    const { id, host, shadow, panel, setOpen, getSettings = () => ({}) } = options;
-    if (!id || !host || !shadow || !panel || typeof setOpen !== 'function') {
-      throw new Error('Incomplete menu controller configuration');
-    }
-    if (menuControllers.has(host)) return menuControllers.get(host);
-    // How long an untouched menu stays open; a product may ask for longer (Dropper: 60 seconds).
-    const idleTimeoutMs = Math.max(15000, Number(options.idleTimeoutMs) || 0);
-    let open = false, destroyed = false, timer = 0, deadline = 0;
-    const removers = [];
-    const on = (node, type, handler, opts) => {
-      node.addEventListener(type, handler, opts);
-      removers.push(() => node.removeEventListener(type, handler, opts));
-    };
-    const customThemeRoot = options.themeRoot;
-    let customThemeMode = 'system';
-    function setTheme(value) {
-      if (!customThemeRoot) return;
-      customThemeMode = CoreFoundation.normalizeThemeMode(value);
-      const theme = CoreFoundation.resolveTheme(customThemeMode, id);
-      for (const target of [customThemeRoot,panel]) {
-        for (const key of tokenNames) target.style.setProperty('--theme-'+key,theme[key]);
-        target.style.setProperty('--theme-skin',theme.accent);
-        target.style.setProperty('--theme-skin-vertical',theme.accent);
-        target.dataset.uiTheme=theme.id;target.dataset.themeSkin='flat';target.style.colorScheme=theme.mode;
-      }
-      host.dataset.uiTheme=theme.id;
-      publishMenuPalette(host,theme);
-    }
-    if(customThemeRoot){
-      const customSystemTheme = matchMedia('(prefers-color-scheme: dark)');
-      on(customSystemTheme,'change',()=>{if(customThemeMode==='system')setTheme(customThemeMode);});
-      setTheme(getSettings().uiTheme);
-    }
-    function cancelDismiss() {
-      clearTimeout(timer);
-      timer = 0;
-      deadline = 0;
-    }
-    function enforceDeadline(now = Date.now()) {
-      if (destroyed || !open || !deadline || now < deadline) return false;
-      cancelDismiss();
-      setOpen(false, false);
-      return true;
-    }
-    function scheduleDismiss() {
-      cancelDismiss();
-      if (destroyed || !open || getSettings().menuAutoClose === false) return;
-      deadline = Date.now() + idleTimeoutMs;
-      timer = setTimeout(() => enforceDeadline(), idleTimeoutMs + 20);
-    }
-    function clearOwner() {
-      if (document.documentElement.getAttribute('data-exp-open-menu') === id) {
-        document.documentElement.removeAttribute('data-exp-open-menu');
-      }
-    }
-    const keepOpen = typeof options.keepOpen === 'function' ? options.keepOpen : () => false;
-    for (const type of ['pointerdown', 'click', 'wheel', 'keydown', 'input', 'change']) {
-      on(panel, type, scheduleDismiss, { passive: type === 'wheel' });
-    }
-    on(document, 'exp-core:flyout-close', () => { if (open) setOpen(false, false); });
-    on(document, 'exp-core:menu-open', () => {
-      if (open && document.documentElement.getAttribute('data-exp-open-menu') !== id) setOpen(false, false);
-    });
-    if (options.closeOnOutsidePointer !== false) on(document, 'pointerdown', event => {
-      if (!open || !event.isTrusted || event.composedPath().includes(host)) return;
-      if (shadow.activeElement instanceof HTMLSelectElement) return;
-      try { if (keepOpen(event)) return; } catch {}
-      setOpen(false, false);
-    }, true);
-    const controller = Object.freeze({
-      state(value) {
-        if (destroyed) return;
-        open = Boolean(value);
-        if (open) {
-          document.documentElement.setAttribute('data-exp-open-menu', id);
-          document.dispatchEvent(new Event('exp-core:menu-open'));
-        } else clearOwner();
-        panel.classList.toggle('fl-rail-open', open);
-        if (open) scheduleDismiss(); else cancelDismiss();
-      },
-      setTheme, scheduleDismiss, cancelDismiss, enforceDeadline,
-      get isOpen() { return open; },
-      get dismissAt() { return deadline; },
-      get timerActive() { return Boolean(timer); },
-      idleTimeoutMs,
-      destroy() {
-        if (destroyed) return;
-        destroyed = true;
-        open = false;
-        cancelDismiss();
-        clearOwner();
-        removers.forEach(remove => remove());
-        menuControllers.delete(host);
-      },
-    });
-    removers.push(ExpMenuPreferences.bindMenuSize({host,shadow,panel,onLayout:options.onLayout}));
-    removers.push(ExpMenuPreferences.bindMenuResize({host,shadow,panel}));
-    menuControllers.set(host, controller);
-    return controller;
-  }
-
-  function create(options) {
-    const { id, host, shadow, launcher, panel, getSettings = () => ({}), setOpen, shortcutKey = '', productTheme, launcherSrc } = options;
-    if (controllers.has(host)) return controllers.get(host);
-    // All styling comes from the reference and the composition adapter. Remove
-    // product copies and their constructed sheets before mounting the canonical UI. A product that registers its
-    // launcher first keeps the launcher's own styles (backdrop and flyout), which follow the canonical sheet.
-    const launcherStyles = [...shadow.querySelectorAll('style[data-exp-launcher-backdrop],style[data-exp-flyout-style]')];
-    shadow.querySelectorAll('style').forEach(node => { if (!launcherStyles.includes(node)) node.dispose ? node.dispose() : node.remove(); });
-    try { shadow.adoptedStyleSheets = []; } catch {}
-    const styles = injectStyle(shadow, canonicalCss + compositionCss, { expCoreStyle:version });
-    try { shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, ...launcherStyles.map(node => node.expSheet).filter(Boolean)]; } catch {}
-    const themeRoot = document.createElement('div'); themeRoot.className = 'exp-core-theme';
-    [...shadow.childNodes].filter(node => node !== styles).forEach(node => themeRoot.append(node)); shadow.append(themeRoot);
-    panel.dataset.expPart = 'dock'; panel.classList.add('exp-menu-surface'); makeLauncher(launcher,launcherSrc); normalizeHeader(panel); normalizeControls(panel);
-    let defaultSupport = null;
-    const header = panel.querySelector('.menu-head');
-    if (header && !header.querySelector('.support-wrap') && options.supportUrl !== '') {
-      defaultSupport = createSupportControl({url:options.supportUrl || SUPPORT_URL,label:'Support '+id.toUpperCase()});
-      let actions = header.querySelector('.header-actions');
-      if (!actions) { actions=document.createElement('div');actions.className='header-actions';const close=header.querySelector('[data-exp-part="close"]');if(close)actions.append(close);header.append(actions); }
-      actions.prepend(defaultSupport.element);
-    }
-    applyContentDrivenMenuLayout(shadow);
-    applyMatteToggleChrome(shadow);
-    const versionButton=panel.querySelector('.version,[data-exp-part="version"]');
-    const menuNotices=[...themeRoot.querySelectorAll('.update-notice,.changelog')].map(notice=>createMenuNotice({host,shadow,panel,notice,versionButton:notice.classList.contains('changelog')?versionButton:null,manageVersion:false,durationMs:30000}));
-    if (launcherSrc) panel.querySelectorAll('.header-icon img').forEach(image => image.src = launcherSrc);
-    host.dataset.coreVersion = version; host.dataset.coreSource = 'exp-core';
-    let selected, requestedTheme = 'system', open = false, destroyed = false, frame = 0;
-    const removers = [];
-    const on = (node,type,fn,opts) => { node.addEventListener(type,fn,opts); removers.push(() => node.removeEventListener(type,fn,opts)); };
-    let localTheme = null;
-    function paintTheme(theme) {
-      selected = theme;
-      for (const key of tokenNames) { themeRoot.style.setProperty('--theme-' + key, selected[key]); host.style.setProperty('--' + key, selected[key]); }
-      themeRoot.style.setProperty('--theme-skin', selected.skin || selected.swatch || selected.accent);
-      themeRoot.style.setProperty('--theme-skin-vertical', selected.skinVertical || selected.skin || selected.swatch || selected.accent);
-      Object.assign(themeRoot.dataset, { uiTheme:selected.id, themeSkin:selected.skinMode === 'flat' ? 'flat' : 'gradient' });
-      host.dataset.uiTheme = selected.id;
-      themeRoot.style.colorScheme = selected.mode;
-      host.style.colorScheme = selected.mode;
-    }
-    function syncThemeOwner() {
-      host.dataset.expThemeDeprioritized = '0';
-      host.dataset.expThemeOwner = id;
-      paintTheme(localTheme);
-    }
-    function setTheme(value) {
-      requestedTheme = CoreFoundation.normalizeThemeMode(value);
-      localTheme = semanticTheme(CoreFoundation.resolveTheme(requestedTheme, id));
-      publishMenuPalette(host, localTheme);
-      syncThemeOwner();
-    }
-    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-    const followSystemTheme = () => { if (requestedTheme === 'system') setTheme(requestedTheme); };
-    systemTheme.addEventListener('change', followSystemTheme);
-    removers.push(() => systemTheme.removeEventListener('change', followSystemTheme));
-    function layout() {
-      if (destroyed || !launcher.isConnected) return;
-      const state = getSettings();
-      themeRoot.style.setProperty('--exp-menu-width', menuWidth() + 'px');
-      const fontTokens=ExpMenuPreferences.menuSizeTokens();themeRoot.style.setProperty('--exp-font-size-body',fontTokens.body+'px');themeRoot.style.setProperty('--exp-font-size-small',fontTokens.small+'px');
-      themeRoot.classList.toggle('reduce-motion', state.reduceMotion === true || state.reduceMotion === 'on' || state.reducedMotion === 'reduce' || (state.reduceMotion === 'system' || state.reducedMotion === 'system') && matchMedia('(prefers-reduced-motion:reduce)').matches);
-      themeRoot.style.setProperty('--exp-ui-opacity','1');
-      const { top, right } = launcherPlacement(host);
-      Object.assign(launcher.style,{top:top+'px',right:right+'px',bottom:'auto',left:'auto',zIndex:open?'2147483647':'2147483600'});
-      Object.assign(panel.style,{overflowY:'auto',overflowX:'hidden',overscrollBehavior:'contain',zIndex:open?'2147483647':'2147483599'});
-      if (!open) return;
-      placeMenu(host, panel, ExpMenuPreferences.menuOpenWidth());
-      menuNotices.forEach(notice=>notice.layout());
-    }
-    let arrangement, resize, mutation;
-    const arrangementAnchor = document.createComment('menu arrangement styles'); shadow.append(arrangementAnchor);
-    function mountMenu() {
-      if (arrangement) return;
-      const existingStyles = new Set(shadow.querySelectorAll('style'));
-      arrangement = ExpMenuArrangement.mount({ panel, id, onChange: queueLayout, resetLaunchers() { resetLauncherGrid(id); queueLayout(); } });
-      // Deferred base styles must retain their original precedence below product styles.
-      for (const style of shadow.querySelectorAll('style')) if (!existingStyles.has(style)) shadow.insertBefore(style, arrangementAnchor);
-      arrangementAnchor.remove();
-      resize = new ResizeObserver(queueLayout); resize.observe(panel);
-      mutation = new MutationObserver(records=>{if(records.some(r=>r.type==='childList'||r.attributeName==='hidden'))queueLayout();}); mutation.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
-    }
-    function queueLayout() { if (!frame && !destroyed) frame = requestAnimationFrame(() => { frame = 0; normalizeControls(panel); arrangement?.update(); layout(); }); }
-    removers.push(bindLauncherDrag(launcher, id, { layout }));
-    const menuController = createMenuController({ ...options, id, host, shadow, panel, getSettings, setOpen, onLayout:queueLayout });
-    on(window,'keydown',e=>{if(shortcutKey&&e.altKey&&e.shiftKey&&e.key.toLowerCase()===shortcutKey.toLowerCase()&&!e.repeat){e.preventDefault();setOpen(!open,true);} });
-    on(window,'resize',queueLayout);on(document,'exp-core:coordination',queueLayout);
-    on(document,'exp-core:coordination',syncThemeOwner);
-    const controller = {
-      layout, setTheme,
-      state(value) {open=Boolean(value);if(open)mountMenu();menuController.state(open);menuNotices.forEach(notice=>notice.setMenuOpen(open));if(open)panel.querySelectorAll('[data-exp-health]').forEach(node=>node.refreshHealth?.());queueLayout();},
-      update(){normalizeControls(panel);if(open)panel.querySelectorAll('[data-exp-health]').forEach(node=>node.refreshHealth?.());queueLayout();},
-      get dismissAt(){return menuController.dismissAt;},
-      destroy(){destroyed=true;arrangement?.destroy();arrangementAnchor.remove();defaultSupport?.destroy();menuController.destroy();cancelAnimationFrame(frame);resize?.disconnect();mutation?.disconnect();menuNotices.forEach(notice=>notice.destroy());removers.forEach(f=>f());styles.dispose();controllers.delete(host);}
-    };
-    controllers.set(host,controller);setTheme(getSettings().uiTheme);
-    queueLayout();return controller;
-  }
-  function createReleaseUpdateChecker(options = {}) {
-    const productId = String(options.productId || '').toLowerCase();
-    const repository = String(options.repository || '');
-    const resolveCurrentVersion = typeof options.currentVersion === 'function'
-      ? () => String(options.currentVersion() || '')
-      : () => String(options.currentVersion || '');
-    const enabled = typeof options.enabled === 'function' ? options.enabled : () => true;
-    const onError = typeof options.onError === 'function' ? options.onError : () => {};
-    if (!productId || !repository) throw new Error('Incomplete update checker configuration');
-    function getCurrentVersion() {
-      const currentVersion = resolveCurrentVersion();
-      if (!currentVersion) throw new Error('Update checker current version unavailable');
-      return currentVersion;
-    }
-
-    const ENDPOINT = String(options.endpoint || ('https://api.github.com/repos/' + repository + '/releases/latest'));
-    // Installs and updates come only from published releases, never from the
-    // branch: GitHub serves the newest release's asset at this address.
-    const RELEASE_URL = 'https://github.com/' + repository + '/releases';
-    const INSTALL_URL = RELEASE_URL + '/latest/download/' + String(options.scriptAsset || (productId + '.user.js'));
-    const CACHE_KEY = 'exp:v3:' + productId + ':update-cache';
-    const CHECK_INTERVAL = 12 * 60 * 60 * 1000;
-    const CHECK_LEASE = 30 * 1000;
-    let memory = {};
-
-    function readState() {
-      try {
-        if (typeof GM_getValue === 'function') {
-          const value = GM_getValue(CACHE_KEY, null);
-          if (value && typeof value === 'object' && !Array.isArray(value)) return { ...value };
-        }
-      } catch {}
-      try {
-        const value = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-        if (value && typeof value === 'object' && !Array.isArray(value)) return { ...value };
-      } catch {}
-      return { ...memory };
-    }
-    function writeState(value) {
-      if(ExtraPotionsTools.productDataResetting(productId))return;
-      memory = { ...(value || {}) };
-      try { if (typeof GM_setValue === 'function') GM_setValue(CACHE_KEY, memory); } catch {}
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify(memory)); } catch {}
-    }
-    function releaseDetails(body) {
-      const details = [];
-      let section = false;
-      for (const line of String(body || '').split(/\r?\n/)) {
-        if (/^##\s+/.test(line)) { if (section) break; section = true; continue; }
-        if (!section) continue;
-        const match = line.match(/^\s*[-*]\s+(.+)/);
-        if (!match) continue;
-        const detail = match[1].replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*_]/g, '').trim();
-        if (detail) details.push(detail.slice(0, 220));
-        if (details.length === 4) break;
-      }
-      return details;
-    }
-    // A release is quiet when the newest heading of its notes is that release, marked "(quiet)".
-    function releaseQuiet(body, latest) {
-      for (const line of String(body || '').split(/\r?\n/)) {
-        if (!/^##\s+/.test(line)) continue;
-        const heading = line.match(/^##\s+v?(\d+\.\d+\.\d+)\b(.*)$/);
-        return Boolean(heading && heading[1] === latest && /\(quiet\)\s*$/.test(heading[2]));
-      }
-      return false;
-    }
-    function normalize(state) {
-      const next = { ...(state || {}) };
-      if (!Object.hasOwn(next, 'lastCheckAt') && next.checkedAt) next.lastCheckAt = Number(next.checkedAt) || 0;
-      if (!Object.hasOwn(next, 'lastRemoteVersion') && next.latest) next.lastRemoteVersion = String(next.latest || '');
-      if (!Array.isArray(next.details)) next.details = [];
-      return next;
-    }
-    function snapshot(state, stateName) {
-      const currentVersion = getCurrentVersion();
-      const next = normalize(state);
-      const latest = String(next.lastRemoteVersion || '');
-      return {
-        checkedAt: Number(next.lastCheckAt || 0),
-        latest: latest || null,
-        state: stateName || next.state || 'idle',
-        current: currentVersion,
-        available: Boolean(latest && CoreFoundation.compareVersions(latest, currentVersion) > 0),
-        details: next.details.slice(0, 4),
-        quiet: Boolean(next.quiet && latest && CoreFoundation.compareVersions(latest, currentVersion) > 0),
-        checkedForVersion: next.checkedForVersion || null,
-        lastRemoteVersion: latest || null,
-        lastHttpStatus: Number(next.lastHttpStatus || 0),
-        lastError: String(next.lastError || ''),
-        installUrl: INSTALL_URL,
-        releaseUrl: RELEASE_URL,
-      };
-    }
-    function request() {
-      return new Promise((resolve, reject) => {
-        if (typeof GM_xmlhttpRequest !== 'function') return reject(Object.assign(new Error('Update request capability unavailable'), { code:'UPDATE_CAPABILITY' }));
-        GM_xmlhttpRequest({
-          method:'GET',
-          url:ENDPOINT,
-          // Without the browser's GitHub cookies: the check is nobody's in particular.
-          anonymous:true,
-          timeout:10000,
-          headers:{ Accept:'application/vnd.github+json', 'Cache-Control':'no-cache', Pragma:'no-cache' },
-          onload(response) {
-            if (response.status >= 200 && response.status < 300) return resolve(response);
-            reject(Object.assign(new Error('Update metadata request failed'), { code:'UPDATE_HTTP_' + response.status, status:response.status }));
-          },
-          onerror:() => reject(Object.assign(new Error('Update metadata request failed'), { code:'UPDATE_NETWORK' })),
-          ontimeout:() => reject(Object.assign(new Error('Update metadata request timed out'), { code:'UPDATE_TIMEOUT' })),
-        });
-      });
-    }
-    async function check(force = false) {
-      const currentVersion = getCurrentVersion();
-      let state = normalize(readState());
-      if (!enabled() && !force) return snapshot(state, 'disabled');
-
-      const now = Date.now();
-      const checkedForCurrentVersion = state.checkedForVersion === currentVersion;
-      if (!checkedForCurrentVersion) {
-        state.checkedForVersion = currentVersion;
-        state.lastCheckAt = 0;
-        state.checkLeaseUntil = 0;
-        state.lastRemoteVersion = '';
-        state.lastHttpStatus = 0;
-        state.lastError = '';
-        state.details = [];
-        state.quiet = false;
-        state.availableVersion = '';
-        state.availableAt = 0;
-      }
-      writeState(state);
-
-      if (!force && Number(state.checkLeaseUntil || 0) > now) return snapshot(state, 'checking');
-      if (!force && checkedForCurrentVersion && now - Number(state.lastCheckAt || 0) < CHECK_INTERVAL) return snapshot(state, 'cached');
-
-      state.checkedForVersion = currentVersion;
-      state.lastCheckAt = now;
-      state.checkLeaseUntil = now + CHECK_LEASE;
-      state.lastError = '';
-      state.state = 'checking';
-      writeState(state);
-
-      try {
-        const response = await request();
-        const payload = JSON.parse(String(response.responseText || '{}'));
-        const latest = String(payload.tag_name || '').replace(/^v/, '');
-        if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(latest)) throw Object.assign(new Error('Invalid update metadata'), { code:'UPDATE_METADATA' });
-
-        state = normalize(readState());
-        state.checkedForVersion = currentVersion;
-        state.lastCheckAt = Date.now();
-        state.checkLeaseUntil = 0;
-        state.lastRemoteVersion = latest;
-        state.lastHttpStatus = Number(response.status || 0);
-        state.lastError = '';
-        state.details = releaseDetails(payload.body);
-        state.quiet = releaseQuiet(payload.body, latest);
-        state.state = 'checked';
-        if (CoreFoundation.compareVersions(latest, currentVersion) > 0) {
-          state.availableVersion = latest;
-          state.availableAt = Date.now();
-        } else {
-          state.availableVersion = '';
-          state.availableAt = 0;
-        }
-        writeState(state);
-        return snapshot(state, 'checked');
-      } catch (error) {
-        state = normalize(readState());
-        state.checkedForVersion = currentVersion;
-        state.lastCheckAt = Date.now();
-        state.checkLeaseUntil = 0;
-        state.lastError = String(error?.message || 'Update check failed');
-        state.state = 'failed';
-        writeState(state);
-        try { onError(error); } catch {}
-        return snapshot(state, 'failed');
-      }
-    }
-    function status() { return snapshot(readState()); }
-    return Object.freeze({
-      get CURRENT_VERSION() { return getCurrentVersion(); },
-      ENDPOINT,
-      INSTALL_URL,
-      RELEASE_URL,
-      CHECK_INTERVAL,
-      check,
-      status,
-      compare: CoreFoundation.compareVersions,
-    });
-  }
-
-  function createSupportControl({ url = SUPPORT_URL, label = 'Support' } = {}) {
-    if (!url) return null;
-    const wrapper = document.createElement('div');
-    wrapper.className = 'support-wrap';
-    const style = document.createElement('style');
-    style.dataset.expSupportControl = '1';
-    style.dataset.expOwned = '1';
-    style.textContent = CoreFoundation.supportControlCss();
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = 'exp-support-button';
-    button.className = 'support-button';
-    button.setAttribute('aria-label', label);
-    button.setAttribute('aria-expanded', 'false');
-    button.setAttribute('aria-controls', 'exp-support-popover');
-    button.title = label;
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.2-4.35-9.55-8.45C.42 9.02 2.3 5 6.25 5c2.15 0 3.56 1.21 4.33 2.3C11.36 6.21 12.77 5 14.92 5c3.95 0 5.83 4.02 3.8 7.55C16.36 16.65 12 21 12 21Z"/></svg>';
-    const popover = document.createElement('div');
-    popover.id = 'exp-support-popover';
-    popover.className = 'support-popover';
-    popover.setAttribute('role', 'dialog');
-    popover.setAttribute('aria-label', label);
-    popover.hidden = true;
-    const strong = document.createElement('strong');
-    strong.textContent = label;
-    const copy = document.createElement('span');
-    copy.textContent = 'Donations are optional. All features stay free.';
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.target = '_blank';
-    anchor.rel = 'noopener noreferrer';
-    anchor.textContent = 'Open Ko-fi';
-    popover.append(strong, copy, anchor, ExtraPotionsTools.createBitcoinDonation());
-    wrapper.append(style, button, popover);
-    const toggle = event => {
-      event?.stopPropagation?.();
-      ExtraPotionsTools.placeDonationPanel(popover,button);
-      popover.hidden = !popover.hidden;
-      button.setAttribute('aria-expanded', String(!popover.hidden));
-    };
-    const outside = event => {
-      if (popover.hidden || event.composedPath().includes(wrapper) || event.composedPath().includes(popover)) return;
-      popover.hidden = true;
-      button.setAttribute('aria-expanded', 'false');
-    };
-    button.addEventListener('click', toggle);
-    document.addEventListener('pointerdown', outside, true);
-    return Object.freeze({
-      element: wrapper,
-      button,
-      popover,
-      hide() { popover.hidden = true; button.setAttribute('aria-expanded', 'false'); },
-      destroy() { button.removeEventListener('click', toggle); document.removeEventListener('pointerdown', outside, true); popover.remove(); wrapper.remove(); },
-    });
-  }
-
-  function createProductNotice(options = {}) {
-    const { host, shadow, panel, versionButton = null } = options;
-    if (!(host instanceof Element) || !(shadow instanceof ShadowRoot) || !(panel instanceof Element)) {
-      throw new Error('Product notice requires a mounted Core product');
-    }
-    const notice = document.createElement('div');
-    notice.className = 'update-notice';
-    notice.dataset.expUpdateNotice = '1';
-    notice.hidden = true;
-    notice.innerHTML = '<button type="button" class="update-dismiss" aria-label="Dismiss Update Notice">×</button><div class="update-head"><div class="update-heading"><div class="update-title"></div></div><div class="update-version"></div></div><div class="update-text"></div><ul class="update-list"></ul><div class="update-footer"><a class="update-release" target="_blank" rel="noopener noreferrer">GitHub Release</a><a class="update-action" target="_blank" rel="noopener noreferrer">Install Update</a></div>';
-    (shadow.querySelector('.exp-core-theme') || shadow).append(notice);
-    const controller = createMenuNotice({
-      host,
-      shadow,
-      panel,
-      notice,
-      versionButton: null,returnFocus:options.returnFocus||versionButton,
-      manageVersion: false,
-      durationMs: options.durationMs ?? 30000,
-    });
-    function show(state = {}) {
-      notice.querySelector('.update-title').textContent = state.title || '';
-      notice.querySelector('.update-version').textContent = state.version ? 'v' + state.version : '';
-      notice.querySelector('.update-text').textContent = state.text || '';
-      const list = notice.querySelector('.update-list');
-      list.replaceChildren();
-      const details = Array.isArray(state.details) ? state.details.slice(0, 4) : [];
-      for (const detail of details) {
-        const item = document.createElement('li');
-        item.textContent = detail;
-        list.append(item);
-      }
-      list.hidden = !details.length;
-      const release = notice.querySelector('.update-release');
-      const releaseUrl = state.releaseUrl || options.releaseUrl || '';
-      release.hidden = !releaseUrl;
-      if (releaseUrl) release.href = releaseUrl;
-      const action = notice.querySelector('.update-action');
-      const actionUrl = state.actionUrl || options.installUrl || '';
-      action.hidden = !actionUrl || state.showAction === false;
-      if (actionUrl) action.href = actionUrl;
-      action.textContent = state.actionText || 'Install Update';
-      notice.dataset.noticeKind = state.kind || 'current';
-      // Some products close the menu without marking the panel hidden; only a drawn panel counts as open.
-      controller.setMenuOpen(!panel.hidden && panel.getClientRects().length > 0);
-      controller.show();
-    }
-    const versionClick = () => {
-      if (typeof options.onVersion === 'function') options.onVersion();
-      else controller.toggle();
-    };
-    versionButton?.addEventListener('click', versionClick);
-    return Object.freeze({
-      element: notice,
-      show,
-      hide: controller.hide,
-      toggle: controller.toggle,
-      layout: controller.layout,
-      setMenuOpen: controller.setMenuOpen,
-      destroy() {
-        versionButton?.removeEventListener('click', versionClick);
-        controller.destroy();
-        notice.remove();
-      },
-    });
-  }
-
-  function productCompatibilityReport() {
-    const base = ExtraPotionsDiagnostics.compatibility();
-    const interoperability = suiteHealth();
-    const conflicts = [
-      ...(Array.isArray(base.conflicts) ? base.conflicts : []),
-      ...interoperability.conflicts,
-    ];
-    return Object.freeze({
-      ...base,
-      conflicts: Object.freeze(conflicts.map(conflict => Object.freeze({ ...conflict }))),
-      status: conflicts.length ? 'conflicts-detected' : 'no-conflicts-observed',
-      interoperability,
-    });
-  }
-
-  function createSuiteCompatibilityControls() {
-    const details = document.createElement('details');
-    details.className = 'exp-tools-card';
-    details.style.cssText = 'border:1px solid var(--theme-line,var(--line,#777));border-radius:7px;padding:7px;margin-top:8px';
-    const summary = document.createElement('summary');
-    summary.textContent = 'Product Compatibility';
-    const output = document.createElement('div');
-    output.setAttribute('aria-live', 'polite');
-    const refreshButton = document.createElement('button');
-    refreshButton.type = 'button';
-    refreshButton.className = 'life-btn action';
-    refreshButton.textContent = 'Refresh Compatibility';
-
-    const refresh = () => {
-      output.replaceChildren();
-      const report = productCompatibilityReport();
-      const suite = suiteSnapshot();
-      const healthById = new Map(report.interoperability.products.map(product => [product.id, product]));
-      if (!suite.products.length) {
-        const empty = document.createElement('p');
-        empty.textContent = 'No ExtraPotions products are registered on this page yet.';
-        output.append(empty);
-      }
-      for (const product of suite.products) {
-        const health = healthById.get(product.id);
-        const line = document.createElement('p');
-        const stateAge = health?.stateAgeMs == null ? '' : ` · state ${Math.max(0, Math.round(health.stateAgeMs / 1000))}s ago`;
-        line.textContent = `${product.id.toUpperCase()} ${product.version} · Core ${product.coreVersion} · ${health?.status === 'healthy' ? 'Healthy' : 'Check Compatibility'}${stateAge}`;
-        output.append(line);
-      }
-
-      const observers = document.createElement('p');
-      const page = pageObserverState();
-      const navigation = navigationObserverState();
-      observers.textContent = `Shared observers · DOM: ${page.active ? page.owner || 'active' : 'idle'} · Navigation: ${navigation.active ? navigation.owner || 'active' : 'idle'}`;
-      output.append(observers);
-
-      const status = document.createElement('p');
-      status.textContent = report.conflicts.length
-        ? report.conflicts.map(conflict => conflict.type).join(', ')
-        : 'No interoperability conflicts detected on this page.';
-      output.append(status);
-
-      const note = document.createElement('small');
-      note.textContent = 'Only products running on this page are shown. Shared suite state is advisory coordination data, not an authorization signal.';
-      output.append(note);
-    };
-
-    details.addEventListener('toggle', () => { if (details.open) refresh(); });
-    refreshButton.addEventListener('click', refresh);
-    details.append(summary, output, refreshButton);
-    return details;
-  }
-
-  function createDiagnosticsReport(product, details = {}) {
-    const report = ExtraPotionsDiagnostics.createReport(product, details, { version, source: 'exp-core', sourceVersion });
-    return {
-      ...report,
-      interoperability: {
-        suite: suiteSnapshot(),
-        presentation: {
-          phases: { ...PRESENTATION_PHASES },
-          providers: presentationProviders(),
-        },
-        pageObserver: pageObserverState(),
-        navigationObserver: navigationObserverState(),
-        states: suiteStateSnapshot(),
-        health: suiteHealth(),
-      },
-    };
-  }
-  function downloadDiagnostics(report) {
-    const name=`${String(report.report||'Diagnostics').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${new Date().toISOString().replace(/[:.]/g,'-')}.json`;
-    const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
-    const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }
-  function createDiagnosticsControls(getReport, notify = () => {}) { return ExtraPotionsDiagnostics.createControls(getReport, notify); }
-  const { normalizeHealth, createHealthControls } = ExpHealthSummary;
-  const { createRecoveryGuard } = ExpRecoveryControl;
-  function createProduct({id,name,version:productVersion,subtitle='',artwork,theme,sections=[],getSettings,onSettings=()=>{},priority,supportUrl=SUPPORT_URL,keepOpen}) {
-    const host=document.createElement('div');host.id='exp-'+id+'-root';host.dataset.expOwned='1';const shadow=host.attachShadow({mode:'open'});const panel=document.createElement('aside');panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label',name+' settings');
-    const header=document.createElement('header');header.className='menu-head';const brand=document.createElement('div');brand.className='header-brand';const image=document.createElement('img');image.src=artwork;image.alt='';const copy=document.createElement('div');const titleRow=document.createElement('div');const title=document.createElement('strong');title.textContent=name;const v=document.createElement('button');v.type='button';v.className='version';v.textContent='v'+productVersion;v.setAttribute('aria-label','View '+name+' v'+productVersion+' Changelog');titleRow.append(title,v);copy.append(titleRow);brand.append(image,copy);const close=document.createElement('button');close.className='close';close.textContent='×';close.setAttribute('aria-label','Close '+name);const actions=document.createElement('div');actions.className='header-actions';const support=createSupportControl({url:supportUrl,label:'Support '+name});if(support)actions.append(support.element);actions.append(close);header.append(brand,actions);const divider=document.createElement('div');divider.className='header-divider';const nav=document.createElement('nav');
-    let isOpen=false, activeId='';let chrome;
-    const sectionMap=new Map();
-    function renderSection(section,body){const content=section.render({core:api,onSettings});replaceMenuContent(body,content);chrome?.update();}
-    function renderActive(){if(!activeId)return false;const entry=sectionMap.get(activeId);if(!entry||entry.body.hidden)return false;renderSection(entry.section,entry.body);return true;}
-    function setOpen(value,focus=true){isOpen=Boolean(value);panel.hidden=!isOpen;launcher.setAttribute('aria-expanded',String(isOpen));if(isOpen){activeId='';nav.querySelectorAll('.route-body').forEach(n=>n.hidden=true);nav.querySelectorAll('button[data-section]').forEach(n=>n.setAttribute('aria-expanded','false'));}chrome.state(isOpen);if(focus)(isOpen?focusMenuSurface(panel):launcher.focus());}
-    for(const section of sections){const group=document.createElement('section');group.className='tool-panel';const button=document.createElement('button');button.type='button';button.textContent=section.label;button.dataset.section=section.id;const body=document.createElement('div');body.className='route-body';body.hidden=true;sectionMap.set(section.id,{section,body,button});button.addEventListener('click',()=>{const opening=body.hidden;nav.querySelectorAll('.route-body').forEach(n=>n.hidden=true);nav.querySelectorAll('button[data-section]').forEach(n=>{n.classList.toggle('last-opened',n===button);n.setAttribute('aria-expanded',String(opening&&n===button));});body.hidden=!opening;activeId=opening?section.id:'';if(opening)renderSection(section,body);chrome.update();});group.append(button,body);nav.append(group);}
-    const launcher=document.createElement('button');launcher.className='launcher';launcher.type='button';launcher.setAttribute('aria-label','Open '+name);const mark=image.cloneNode(true);launcher.append(mark);launcher.addEventListener('click',()=>setOpen(!isOpen));close.addEventListener('click',()=>setOpen(false));panel.append(header,divider,nav);shadow.append(panel,launcher);document.documentElement.append(host);chrome=create({id,host,shadow,panel,launcher,getSettings,setOpen,productTheme:theme,supportUrl,keepOpen});const unregister=registerLauncher(host,{productId:id,priority});
-    const key=e=>{if(e.key==='Escape'&&isOpen)setOpen(false);};document.addEventListener('keydown',key);
-    return {host,shadow,panel,launcher,versionButton:v,open:()=>setOpen(true),close:()=>setOpen(false),toggle:()=>setOpen(!isOpen),refresh:()=>chrome.update(),renderActive,get isOpen(){return isOpen;},destroy(){document.removeEventListener('keydown',key);support?.destroy();chrome.destroy();unregister();host.remove();}};
-  }
-  let gridFrame=0;
-  let lastSlotKey='';
-  const checkSlot=()=>{const slot=siteSlot();const key=slot?slot.left+','+slot.top:'';if(key!==lastSlotKey){lastSlotKey=key;emit('launcher-site-slot','core');}};
-  const scheduleGrid=()=>{if(!gridFrame)gridFrame=requestAnimationFrame(()=>{gridFrame=0;layoutGrid();syncFlyout();checkSlot();recheckSiteControls();});};
-  // Page changes can add, move or hide a site slot, so they also drop the remembered slot, at most once per
-  // 150ms: a busy page (Twitch chat) would otherwise re-measure the top bar on every change.
-  let slotStale=0;
-  const markSlotStale=()=>{if(!slotStale)slotStale=setTimeout(()=>{slotStale=0;slotMemo=null;scheduleGrid();},150);};
-  // Launcher attributes and launchers coming or going re-lay the grid on the next frame; any other page change
-  // waits for the 150ms gate above.
-  const launcherChange=record=>record.type==='attributes'||[...record.addedNodes,...record.removedNodes].some(node=>node.dataset?.expProductLauncher==='1');
-  const gridObserver=new MutationObserver(records=>{markSlotStale();if(records.some(launcherChange))scheduleGrid();});
-  const startGrid=()=>{if(!document.documentElement)return;gridObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-exp-product-launcher','data-product-id','data-launcher-priority','data-launcher-reserved-rows','data-exp-flyout','data-exp-update','data-exp-progress','data-exp-open-menu','data-exp-flyout-open']});scheduleGrid();};
-  if(document.documentElement)startGrid();else addEventListener('DOMContentLoaded',startGrid,{once:true});
-  document.addEventListener('exp-core:coordination',scheduleGrid);
-  document.addEventListener('exp-core:menu-open', raiseOpenMenuHost);
-  document.addEventListener('exp-core:flyout-focus', onFlyoutFocus);
-  document.addEventListener('pointerdown', onFlyoutOutside, true);
-  addEventListener('keydown', onFlyoutEscape, true);
-  addEventListener('resize',scheduleGrid,{passive:true});
-  addEventListener('scroll',recheckSiteControls,{passive:true,capture:true});
-  // Core-owned product bootstrap for downstream consumers.
-  function createProductServices(options = {}) {
-    const productId = String(options.productId || '').toLowerCase();
-    const repository = String(options.repository || '');
-    const currentVersion = options.currentVersion;
-    if (!productId || !repository || (typeof currentVersion !== 'function' && !String(currentVersion || ''))) {
-      throw new Error('Incomplete product services configuration');
-    }
-    const lifecycle = createProductLifecycle(api);
-    const diagnostics = Object.freeze({
-      createDiagnosticsReport,
-      downloadDiagnostics,
-      createDiagnosticsControls,
-    });
-    const updates = createReleaseUpdateChecker({
-      productId,
-      repository,
-      currentVersion,
-      endpoint: options.endpoint,
-      scriptAsset: options.scriptAsset,
-      enabled: options.enabled,
-      onError: options.onError,
-    });
-    return Object.freeze({ lifecycle, diagnostics, updates });
-  }
-
-  const api = Object.freeze({...ExtraPotionsTools,setMenuHelp:ExpMenuHelp.setMenuHelp,...ExpMenuPreferences,...ExpSiteColors,normalizeHealth,createHealthControls,createRecoveryGuard,version,sourceVersion,protocol,gridProtocol,reference:CoreFoundation,css:canonicalCss,themes,create,createMenuController,createProduct,menuTemplate:ExpLeanMenu.template,setMenuStatus:ExpLeanMenu.setMenuStatus,createSupportControl,createProductNotice,createLifecycle:()=>createProductLifecycle(api),createProductServices,registerLauncher,setLauncherUpdate,setLauncherProgress,bindLauncherDrag,launcherPlacement,placeMenu,placeNotice,resetLauncherGrid,layout:layoutGrid,replaceMenuContent,createDisclosure,createSystemGrid,isOwnedSheet,menuWidth,cloneSettings,applyTextGradient,injectStyle,applyTheme,applyMatteToggleChrome,applyTwoColumnSettingsGrid,applyContentDrivenMenuLayout,publishMenuPalette,createMenuNotice,holdNoticeWhileInUse,takeNoticeTurn,releaseNoticeTurn,createReleaseUpdateChecker,registerFloatingNotice,layoutFloatingNotices,claimNotice,consumeVersionChange,isQuietUpgrade,focusMenuSurface,registerDiagnosticsProduct,registerSuiteProduct,suiteContract,suiteSnapshot,hasProductCapability,capabilityProviders,emitSuiteEvent,publishSuiteState,suiteStateSnapshot,latestSuiteState,subscribeSuiteState,onSuiteEvent,suiteSitePaused,suiteSitePausePersisted,setSuiteSitePaused,pageContext,observeNavigation,navigationObserverState,suiteTrust:SUITE_TRUST,registerPresentationProvider,presentationProviders,suiteHealth,readPresentationState,setPresentationState,clearPresentationState,presentationStateChain,isPresentationSuppressed,presentationPhases:PRESENTATION_PHASES,presentationChannels:PRESENTATION_CHANNELS,observePresentationState,observePage,observePageBatch,pageObserverState,suiteProducts:SUITE_PRODUCTS,suitePriority:SUITE_PRIORITY,productCompatibility:productCompatibilityReport,createCompatibilityControls:createSuiteCompatibilityControls,bindDiagnosticsControls:ExtraPotionsDiagnostics.bindControls,createDiagnosticsReport,downloadDiagnostics,createDiagnosticsControls,mountMenuArrangement:ExpMenuArrangement.mount,mountSubmenuTabs:ExpMenuArrangement.mountTabs,menuCategories:ExpMenuArrangement.categories,categorizeMenuSections:ExpMenuArrangement.describe,createMenuCategoryDisclosure:(label,category,...contents)=>ExpMenuArrangement.createDisclosure({document,label,category,contents}),collapseMenuSubmenus:ExpMenuArrangement.collapseSubmenus,compareVersions:CoreFoundation.compareVersions});
-  return api;
 })();

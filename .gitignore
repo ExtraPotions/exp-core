@@ -3,6 +3,7 @@
 !/assets/
 !/dist/
 !/docs/
+!/sync/
 !/.gitattributes
 !/.gitignore
 !/CHANGELOG.md
@@ -10,5 +11,6 @@
 !/README.md
 !/assets/exp-core-launcher.svg
 !/dist/exp-core.js
-!/dist/manifest.json
 !/docs/usage.md
+!/sync/README.md
+!/sync/extrapotions-sync.mjs
